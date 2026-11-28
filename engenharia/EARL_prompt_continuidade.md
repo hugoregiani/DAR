@@ -705,7 +705,13 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
   - **Químicas e Casing** (`telaMatMes`, depois da tabela de sempre): `mats()` passou a guardar `mq`/`mu` por mês (`l.data`; quantidade e COGS × `l.f` × `fLin`); tabela `tabelaF(id + 'Mes')` com um mês por coluna e o Total (COGS: rodapé com a soma de cada mês); "Quantidade | COGS (US$)" (`S.matMed`, `CHV('matmed')`); gráfico `quimG`/`casG` (COGS US$, top N + Outros, abre "Sem linhas"); Excel com "Quantidade por mês" e "COGS US$ por mês".
   - Cuidado: já existia uma `baixarXlsx(wb, nomeCompleto)` mais abaixo no arquivo; o componente usa essa (com `_AAAA-MM-DD.xlsx` no nome).
 - **Versões:** `EARL Forecast e27 (base v115)`, `EARL Gerencial g26`.
-- **Testes (28/11/2026):** suíte completa rodando (os resultados entram no próximo commit). Já passaram: e2e_e27 29, e2e_gerencial 69, e2e_compartilhar 27, engenharia 63, contratos 79, quimicos 36, espaco 12.
+- **Testes (28/11/2026):** todos sem falha (31 rodadas).
+  - Engenharia: engenharia 63, contratos 79, quimicos 36, espaco 12, inventario 54, painel 23, e10 37, e12 50, e13 18, e15 27, e16 30, e17 42, e18 15, e19 57, e22 37, e23 54, e25 23, e26 31, **e27 29** (novo).
+  - Gerencial (g26): gerencial 69, matriz 59, registros 64, tabelas 59, compartilhar 27. BP: 58.
+  - Testes antigos ajustados porque conferiam o gráfico por mês que saiu: `e2e_gerencial` (o bloco "por cliente" virou "receita por contrato", com 3 contratos: empilhamento, cores, curvas, tendência linear, legenda, Todos/Nenhum, clique, Excel, guardar), `e2e_matriz`, `e2e_registros`, `e2e_tabelas` (versão), `e2e_compartilhar`, `e2e_contratos`, `e2e_painel`, `e2e_e26`, `teste_bp/e2e_bp.js` (a curva e a reta da tendência conferidas com a planilha do BP).
+  - Na 1ª rodada, `e2e_painel` e `e2e_e26` falharam (1 cada) porque ainda procuravam o gráfico antigo; ajustados, passaram (23 e 31).
+  - Contratos reais (`$S/ctr/out21`, `--compat` dos V13 de `$S/ctr/out20`): 142; `e2e_atualizacao` V13→V14 42; `e2e_importar` PA→BDII 9, BP→DC 9. `e2e_seguranca`: 85.
+  - ClamAV: 0 vírus no arquivo entregue, no Gerencial, nos 7 de contrato e nas 3 cópias compartilhadas (12 arquivos).
 - **Entrega V14:** só `EARL_Forecast_V14.html` (o arquivo padrão, sem operações) e este prompt.
 
 ### e26 + Gerencial g25 — sem margem; aba "Gráficos" nos Indicadores — entrega _V13 (28/11/2026)

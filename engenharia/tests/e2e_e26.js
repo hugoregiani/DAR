@@ -50,7 +50,8 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   conf(cards.join('|') === 'Receita em US$|COGS em US$|Operações|Receita / operação (US$)', 'cartões: Receita, COGS, Operações, Receita/operação (sem a Margem)', cards);
   const abas = await f.$$eval('.tabs .tab', l => l.map(x => x.textContent));
   conf(abas[0] === 'Receita e COGS' && abas[1] === 'Gráficos', 'abas: “Receita e COGS” (antes “Receita e margem”) e a nova “Gráficos”', abas);
-  conf((await f.$$eval('.g-card .g-mets button', l => l.map(b => b.textContent))).join('|') === 'Receita|COGS|Receita e COGS', 'gráfico por mês: Mostrar só Receita, COGS e Receita e COGS (saiu a Margem)');
+  // g26: o gráfico por mês virou "Receita por contrato e mês" (só receita, sem o seletor Receita/COGS); a margem continua fora
+  conf(!(await f.locator('.g-card .g-mets').count()) && !/margem/i.test(await f.textContent('.emp-card[data-emp="recct"]')), 'gráfico de receita por contrato: só receita, sem margem (g26)');
   await f.click('[data-mxmostrar="4"]').catch(() => {});
   const thTot = await f.$$eval('.t-mx thead tr:last-child th', l => l.slice(-3).map(x => x.textContent));
   conf(thTot.join('|') === 'COGS|Receita|COGS', 'matriz: o Total tem só Receita e COGS', thTot);
