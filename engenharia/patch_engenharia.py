@@ -105,7 +105,7 @@ assert i > 0
 s = s[:i] + css + s[i:]
 
 # ---------------------------------------------------------------- app (código compilado)
-rep("var EARL_VERSION = 'EARL v115';", "var EARL_VERSION = 'EARL Forecast e26 (base v115)';")
+rep("var EARL_VERSION = 'EARL v115';", "var EARL_VERSION = 'EARL Forecast e27 (base v115)';")
 rep("var HO_ST = {\n  pendente: {", "var HO_ST = {\n  email: {\n    label: 'Enviado por e-mail',\n    c: '#304220',\n    bg: '#F1F5EC',\n    brd: '#D9E4CC'\n  },\n  pendente: {")
 # quem gera o e-mail assina os registros (sem login)
 rep("  var currentUser = () => authUser && authUser.email || sbUser || '';",
@@ -644,7 +644,7 @@ rep("      if (d.people && d.people.length > 0) return migrateDB(d);", "      if
 rep("  return migrateDB(JSON.parse(JSON.stringify(SEED_DB)));", "  return engQuimMig(migrateDB(JSON.parse(JSON.stringify(SEED_DB))));")
 
 # Código novo (antes de renderHandover) e janelas novas na árvore
-novo = open(os.path.join(AQUI, 'eng_app.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_contratos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_quimicos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_inventario.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_cambio.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_logo.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e17.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e19.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e22.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e23.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e25.js'), encoding='utf-8').read()
+novo = open(os.path.join(AQUI, 'eng_app.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_contratos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_quimicos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_inventario.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_cambio.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_logo.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e17.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e19.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e22.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e23.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e25.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e27.js'), encoding='utf-8').read()
 rep("  var renderHandover = () => {\n", novo.rstrip('\n') + "\n  var renderHandover = () => {\n")
 rep("renderRigForm(), renderConfirmBox(),", "renderEngSondas(), renderEngContratos(), renderEngQuim(), renderEngCasDb(), renderEngEspaco(), renderEngCons(), renderEngImpDados(), renderEngGer(), renderEngInvEd(), renderEngExp(), renderEngCambio(), renderEngLogo(), renderRigForm(), renderConfirmBox(),")
 # sonda salva com data de alteração (para o "juntar" da importação ficar com a mais recente)
@@ -1181,6 +1181,98 @@ rep("""    }, React.createElement("div", {
         background: 'var(--surface)'
       }
     }, engGanttAlca()), React.createElement("div", {""", 2)
+
+# e27 (Hugo, 28/11/2026): "preciso ver no box da operação o valor unitário (somente o final em US$) do item PPU e o total
+# considerando a quantidade inserida pelo usuário. Também preciso do mesmo exercício para o COGS dos químicos e Casing."
+# O ResPicker ganha `valor` (linha → {u: US$ unitário ou null, tit}) e mostra "US$ unit." e "Total US$" (quantidade ×
+# unitário, valor cheio) depois da quantidade, com a soma da seção embaixo; as funções ficam em eng_e27.js.
+rep("""  qtyLabel = 'Qtd. prevista'
+}) {""", """  qtyLabel = 'Qtd. prevista',
+  valor,
+  valorLabel = 'US$ unit.',
+  totalLabel = 'Total US$',
+  somaLabel = 'Total'
+}) {""")
+rep("""  var cols = (showCode ? 'rp-row' : 'rp-row rp-nocode') + (onCont ? ' rp-wcont' : '');""", """  var cols = (showCode ? 'rp-row' : 'rp-row rp-nocode') + (onCont ? ' rp-wcont' : '') + (valor ? ' rp-wval' : '');
+  /* e27: valor unitário e total (US$) de cada linha */
+  var rpUsd = v => (v < 0 ? '-' : '') + Math.abs(v).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  var rpVal = x => {
+    var v = valor ? valor(x) : null;
+    v = v && typeof v === 'object' ? v : {
+      u: v
+    };
+    var u = v.u != null && isFinite(Number(v.u)) ? Number(v.u) : null;
+    var q = parseFloat(x.qty);
+    return {
+      u,
+      t: u != null ? (isFinite(q) ? q : 0) * u : null,
+      tit: v.tit || ''
+    };
+  };
+  var rpCel = (x, k) => {
+    var v = rpVal(x);
+    var n = k === 'u' ? v.u : v.t;
+    return React.createElement("span", {
+      className: 'rp-val' + (k === 't' ? ' rp-val-t' : '') + (v.u == null ? ' rp-val-sem' : ''),
+      title: k === 'u' ? v.tit : v.u == null ? v.tit : 'Quantidade × valor unitário (valor cheio, sem descontar riscos)'
+    }, n == null ? '—' : rpUsd(n));
+  };
+  var rpSoma = valor ? (sel || []).reduce((a, x) => {
+    var v = rpVal(x);
+    if (v.u == null) a.sem++;else a.t += v.t;
+    return a;
+  }, {
+    t: 0,
+    sem: 0
+  }) : null;""")
+rep("""  }, "Unid."), React.createElement("span", null, qtyLabel), onCont && React.createElement("span", {""", """  }, "Unid."), React.createElement("span", null, qtyLabel), valor && React.createElement("span", {
+    className: "rp-val"
+  }, valorLabel), valor && React.createElement("span", {
+    className: "rp-val rp-val-t"
+  }, totalLabel), onCont && React.createElement("span", {""")
+rep("""    onChange: e => onQty(x.key, e.target.value)
+  }), onCont && React.createElement("span", {
+    className: "rp-cont"
+  }, React.createElement("label", {""", """    onChange: e => onQty(x.key, e.target.value)
+  }), valor && rpCel(x, 'u'), valor && rpCel(x, 't'), onCont && React.createElement("span", {
+    className: "rp-cont"
+  }, React.createElement("label", {""")
+rep("""  }, "\\u2715")) : React.createElement("span", null))), repetidos.length > 0 && React.createElement("div", {
+    className: "rp-sum"
+  }, repetidos.map(g => {""", """  }, "\\u2715")) : React.createElement("span", null))), rpSoma && React.createElement("div", {
+    className: "rp-tot",
+    title: "Soma de quantidade \\xD7 valor unit\\xE1rio das linhas acima (valor cheio, sem descontar riscos)"
+  }, React.createElement("span", null, somaLabel), React.createElement("b", null, 'US$ ' + rpUsd(rpSoma.t)), rpSoma.sem > 0 && React.createElement("i", null, rpSoma.sem + ' linha(s) sem valor')), repetidos.length > 0 && React.createElement("div", {
+    className: "rp-sum"
+  }, repetidos.map(g => {""")
+rep("""      items: ppuItems,
+      sel: ppuSel
+    }, opsPpu, {""", """      items: ppuItems,
+      sel: ppuSel,
+      valor: x => engVal27Ppu(ctObj, x, d.date),
+      somaLabel: 'Receita prevista (valor cheio)'
+    }, opsPpu, {""")
+rep("""      items: chemItems,
+      sel: chemSel
+    }, opsChem)), React.createElement(ResPicker, _extends({""", """      items: chemItems,
+      sel: chemSel,
+      valor: engVal27Cogs,
+      valorLabel: 'COGS unit. US$',
+      totalLabel: 'COGS total US$',
+      somaLabel: 'COGS das químicas (valor cheio)'
+    }, opsChem)), React.createElement(ResPicker, _extends({""")
+rep("""      items: casItems,
+      sel: casSel
+    }, opsCas)), React.createElement(ResPicker, _extends({""", """      items: casItems,
+      sel: casSel,
+      valor: engVal27Cogs,
+      valorLabel: 'COGS unit. US$',
+      totalLabel: 'COGS total US$',
+      somaLabel: 'COGS do casing (valor cheio)'
+    }, opsCas)), React.createElement(ResPicker, _extends({""")
 
 # e12: filtro e ordem em todas as tabelas (script avulso, fora do React), no fim do <body>
 tf = open(os.path.join(AQUI, 'eng_tabelas.js'), encoding='utf-8').read()

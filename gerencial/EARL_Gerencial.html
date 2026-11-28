@@ -90,6 +90,33 @@ tr.fora td{color:var(--ink-3)}
 .card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 .card-h h2{margin:0;flex:1}
 .g-card{margin-bottom:14px}
+.emp-card .card-h{gap:8px}
+.emp-lintg button{font-size:12px;padding:5px 10px}
+.emp-xls{font-size:12px;padding:5px 10px}
+.emp-legw{display:flex;align-items:flex-start;gap:10px;margin:4px 0 8px}
+.emp-leg{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.emp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);background:#fff;border-radius:999px;padding:3px 10px 3px 8px;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;max-width:280px}
+.emp-chip i{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.emp-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emp-chip.off{color:var(--ink-3);background:#ECEFF0;border-style:dashed}
+.emp-chip.off i{background:#fff!important;box-shadow:inset 0 0 0 1px #A8AFB5}
+.emp-chip.hl{border-color:#2A2F30;color:#000}
+.emp-legb{display:inline-flex;gap:6px;flex-shrink:0}
+.emp-legb .btn-o{font-size:12px;padding:4px 10px}
+.emp-seg{stroke:#fff;stroke-width:1;cursor:pointer}
+.emp-svg.emp-hl .emp-seg:not(.on){fill:#D4DADD}
+.emp-lin{fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.emp-lin.tr{stroke-dasharray:7 5}
+.emp-halo{fill:none;stroke:#fff;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.emp-dot{stroke:#fff;stroke-width:1.5;pointer-events:none}
+.emp-svg.emp-hl .emp-lin:not(.on){stroke:#D4DADD}
+.emp-svg.emp-hl .emp-dot:not(.on){fill:#D4DADD}
+.emp-svg.emp-hl .emp-lin.on{stroke-width:3.25}
+.emp-ty2{text-anchor:start}
+.emp-tot{font-size:10.5px;fill:#2A2F30;font-weight:700;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.mat-mes .t-mes td.n,.mat-mes .t-mes th.n{white-space:nowrap}
+.mat-med button{font-size:12px;padding:5px 10px}
+@media(max-width:700px){.emp-legw{flex-direction:column}}
 .g-ctl{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
 .g-ctl select{border:1px solid var(--line-2);border-radius:10px;padding:5px 8px;background:#fff;font:inherit;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:400}
 .g-ocultar,.g-mostrar{font-size:12px;padding:5px 10px}
@@ -117,7 +144,6 @@ tr.fora td{color:var(--ink-3)}
 .g-cy{font-size:12px;fill:var(--ink-2);text-anchor:end}
 .g-cli.on .g-cy{fill:var(--ink);font-weight:700}
 .g-vl{font-size:11.5px;fill:var(--ink);font-weight:600}
-.g-modos button{font-size:12px;padding:5px 10px}
 .g-bg{fill:transparent}
 /* g25: aba Gráficos */
 .gf-intro{margin:0 0 10px}
@@ -429,7 +455,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    Para cada contrato vale o arquivo mais novo. Tudo fica neste navegador (localStorage, prefixo earlger:). */
 (function () {
   'use strict';
-  var VERSAO = 'EARL Gerencial g25';
+  var VERSAO = 'EARL Gerencial g26';
   var CHAVE = 'earlger:pacotes_v1';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -446,7 +472,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var hojeTxt = function () { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
   var r4 = function (v) { return Math.round(v * 10000) / 10000; };
 
-  var S = {pacotes: [], tab: 'receita', f: {ano: '', qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: '', contrato: '', regiao: '', tipo: '', busca: ''}, soComConsumo: true, msg: null, graf: true, tend: 'linear', gmodo: 'mes', mx: {abertos: {}, mostrar: 1}, mesPop: false, mesPasso: 0, qPop: false, qPasso: 0, mxVer: null, mxw: {}, gmet: 'ambos', regs: [], cmp: {base: null, sel: [], abertos: {}, mostrar: 1, soMud: false}, tf: {}};
+  var S = {pacotes: [], tab: 'receita', f: {ano: '', qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: '', contrato: '', regiao: '', tipo: '', busca: ''}, soComConsumo: true, msg: null, graf: true, mx: {abertos: {}, mostrar: 1}, mesPop: false, mesPasso: 0, qPop: false, qPasso: 0, mxVer: null, mxw: {}, gmet: 'ambos', regs: [], cmp: {base: null, sel: [], abertos: {}, mostrar: 1, soMud: false}, tf: {}};
   try { S.pacotes = JSON.parse(localStorage.getItem(CHAVE) || '[]') || []; } catch (e) { S.pacotes = []; }
   /* modo embutido: a seção "Receita e margem" dentro da página inicial do EARL Engenharia (iframe). Os dados vêm da
      Engenharia (window.parent.engGerDados()), nada de arquivos, registros nem abas; as preferências (gráfico etc.) ficam
@@ -457,7 +483,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var CHV = function (k) { return (EMB ? PREF_EMB : 'earlger:') + k; };
   try { var t0 = localStorage.getItem(CHV('tab')); if (t0) S.tab = t0 === 'matriz' ? 'receita' : t0; } catch (e) {}
   try { var w0 = JSON.parse(localStorage.getItem(CHV('mxw')) || '{}'); ['mx', 'cx'].forEach(function (k) { var n = Number(w0 && w0[k]); if (n >= 120 && n <= 1200) S.mxw[k] = Math.round(n); }); } catch (e) {}
-  try { if (localStorage.getItem(CHV('graf')) === 'oculto') S.graf = false; var t1 = localStorage.getItem(CHV('tend')); if (t1 === 'linear' || t1 === 'mm3' || t1 === 'nenhuma') S.tend = t1; var t2 = localStorage.getItem(CHV('gmodo')); if (t2 === 'mes' || t2 === 'mescli' || t2 === 'cli') S.gmodo = t2; var t3 = localStorage.getItem(CHV('gmet')); if (t3 === 'rec' || t3 === 'cogs' || t3 === 'ambos') S.gmet = t3; } catch (e) {}
+  try { if (localStorage.getItem(CHV('graf')) === 'oculto') S.graf = false; var t0 = localStorage.getItem(CHV('matmed')); if (t0 === 'q' || t0 === 'u') S.matMed = t0; var t3 = localStorage.getItem(CHV('gmet')); if (t3 === 'rec' || t3 === 'cogs' || t3 === 'ambos') S.gmet = t3; } catch (e) {}
   /* versão compartilhada: os dados vêm de dentro do arquivo (#earlger-dados) e nada é gravado no navegador */
   var DADOS_EMB = (function () { try { var de = document.getElementById('earlger-dados'); return de ? JSON.parse(de.textContent) : null; } catch (e) { return null; } })();
   var COMPARTILHADO = !!(DADOS_EMB && DADOS_EMB.tipo === 'EARL-Gerencial-Compartilhado' && Array.isArray(DADOS_EMB.pacotes));
@@ -670,7 +696,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     // químicas e casing: planejado (todas as operações com data no período), lançado, a realizar e COGS considerado
     var mats = function (campo) {
       var g = {};
-      var item = function (m, o) { var k = (m.sap || m.nome) + '|' + (m.unid || ''); return g[k] || (g[k] = {sap: m.sap, nome: m.nome, unid: m.unid, cu: m.cogsUsd, cb: m.cogsBrl, plan: 0, real: 0, aR: 0, cU: 0, cB: 0, cts: {}}); };
+      var item = function (m, o) { var k = (m.sap || m.nome) + '|' + (m.unid || ''); return g[k] || (g[k] = {k: k, sap: m.sap, nome: m.nome, unid: m.unid, cu: m.cogsUsd, cb: m.cogsBrl, plan: 0, real: 0, aR: 0, cU: 0, cB: 0, cts: {}, mq: {}, mu: {}}); };
       F.ops.filter(function (o) { return F.noPer(o.data); }).forEach(function (o) { ((o.previsto || {})[campo] || []).forEach(function (m) { var x = item(m, o); x.plan += m.qtd || 0; x.cts[o._ct.nome] = 1; }); });
       linhas.forEach(function (l) {
         var lista = l.tipo === 'real' ? l.o.realizado[campo] : (l.o.previsto || {})[campo];
@@ -678,6 +704,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           var x = item(m, l.o);
           var fl = fLin(m);
           if (l.tipo === 'real') x.real += m.qtd || 0; else x.aR += (m.qtd || 0) * fl;
+          // g26: por mês (data do serviço nas concluídas, data prevista nas outras), × (1 − risco), como o COGS
+          var mk = String(l.data).slice(0, 7), qe = (m.qtd || 0) * l.f * fl;
+          x.mq[mk] = (x.mq[mk] || 0) + qe;
+          if (m.cogsUsd != null) x.mu[mk] = (x.mu[mk] || 0) + qe * m.cogsUsd;
           if (m.cogsUsd != null) { x.cU += (m.qtd || 0) * m.cogsUsd * l.f * fl; x.cu = m.cogsUsd; }
           if (m.cogsBrl != null) { x.cB += (m.qtd || 0) * m.cogsBrl * l.f * fl; x.cb = m.cogsBrl; }
           x.cts[l.o._ct.nome] = 1;
@@ -744,27 +774,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
      margem de todos os indicadores ("não precisamos dessa informação e ela está errada tecnicamente") */
   var GMET = [['rec', 'Receita'], ['cogs', 'COGS'], ['ambos', 'Receita e COGS']];
   var NOME_MET = {rec: 'receita', cogs: 'COGS', ambos: 'receita', mg: 'margem'};
-  var valMet = function (met, rU, cU) { return met === 'cogs' ? cU : met === 'mg' ? rU - cU : rU; };
   var corMg = function (v) { return v < 0 ? COR.mgNeg : COR.mg; };
-  var tendRot = function (met) {
-    var dq = met === 'cogs' ? 'do COGS' : met === 'mg' ? 'da margem' : 'da receita';
-    return {linear: 'Tendência linear ' + dq, mm3: 'Média móvel de 3 meses ' + dq};
-  };
-  var GMODOS = [['mes', 'Por mês'], ['mescli', 'Por mês e cliente'], ['cli', 'Por cliente']];
   var seletorMet = function () {
     return '<div class="vis-tg g-mets" role="group" aria-label="O que mostrar">' + GMET.map(function (m) { return '<button class="' + (S.gmet === m[0] ? 'on' : '') + '" data-gmet="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
-  };
-  var cartaoGrafico = function () {
-    var oq = {rec: 'Receita', cogs: 'COGS', ambos: 'Receita e COGS', mg: 'Margem'}[S.gmet];
-    var tit = S.gmodo === 'cli' ? oq + ' por cliente' : S.gmodo === 'mescli' ? (S.gmet === 'ambos' ? 'Receita' : oq) + ' por mês e cliente' : oq + ' por mês';
-    var nota = S.gmodo === 'cli' ? 'US$, com o risco de cada operação aplicado, no período e nos filtros escolhidos. Passe o mouse num cliente para ver os valores; clique para filtrar por ele (clique de novo para tirar o filtro).'
-      : 'US$, com o risco de cada operação aplicado. Passe o mouse num mês para ver os valores; clique para ver o mês na tabela abaixo. A tendência usa o total de cada mês (' + NOME_MET[S.gmet] + '); mês sem operação conta como zero.' + (S.gmodo === 'mescli' ? ' Cada cliente tem sempre a mesma cor.' : '') + (S.gmet === 'mg' ? ' Margem = receita − COGS; negativa fica em vermelho, abaixo do zero.' : '');
-    return '<div class="card g-card"><div class="card-h"><h2>' + tit + '</h2>' +
-      '<div class="vis-tg g-modos" role="group" aria-label="Ver o gráfico">' + GMODOS.map(function (m) { return '<button class="' + (S.gmodo === m[0] ? 'on' : '') + '" data-gmodo="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>' +
-      (S.gmodo !== 'cli' ? '<label class="g-ctl">Tendência <select data-tend>' + [['linear', 'Linear'], ['mm3', 'Média móvel 3 meses'], ['nenhuma', 'Sem tendência']].map(function (o) { return '<option value="' + o[0] + '"' + (S.tend === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' : '') +
-      '<button class="btn-o g-ocultar" data-a="grafOcultar">Ocultar gráfico</button></div>' +
-      '<div class="g-bar2"><span class="dd-l">Mostrar</span>' + seletorMet() + '</div>' +
-      '<div class="g-leg" id="g-leg"></div><div id="graf" class="graf"></div><p class="nota">' + nota + '</p></div>';
   };
   var mesSeg = function (m) { var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) + 1; if (mo > 12) { mo = 1; y++; } return y + '-' + String(mo).padStart(2, '0'); };
   var passoBom = function (v) { var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; };
@@ -795,182 +807,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   var colunaZ = function (x, w, v, y, cor) { var y0 = y(0), yv = y(v); return v >= 0 ? coluna(x, yv, w, y0 - yv, cor, true) : colunaBaixo(x, y0, w, yv - y0, cor, true); };
   var gradeY = function (E, y, mL, xFim, fmt) {
     return E.ticks.map(function (v) { return '<line class="g-grade' + (v === 0 ? ' base' : '') + '" x1="' + mL + '" x2="' + xFim + '" y1="' + Math.round(y(v)) + '.5" y2="' + Math.round(y(v)) + '.5"/><text class="g-ty" x="' + (mL - 8) + '" y="' + (y(v) + 4) + '">' + (fmt || fEixo)(v) + '</text>'; }).join('');
-  };
-  var tendencia = function (ys) {
-    if (S.tend === 'linear' && ys.length >= 2) {
-      var n = ys.length, xm = (n - 1) / 2, ym = ys.reduce(function (a, v) { return a + v; }, 0) / n, sxy = 0, sxx = 0;
-      ys.forEach(function (v, i) { sxy += (i - xm) * (v - ym); sxx += (i - xm) * (i - xm); });
-      var bb = sxx ? sxy / sxx : 0;
-      return ys.map(function (v, i) { return ym + bb * (i - xm); });
-    }
-    if (S.tend === 'mm3' && ys.length >= 3) return ys.map(function (v, i) { return i < 2 ? null : (ys[i] + ys[i - 1] + ys[i - 2]) / 3; });
-    return null;
-  };
-  var desenharGrafico = function (A, C) {
-    var box = $('#graf');
-    if (!box) return;
-    box.style.minHeight = S.gmodo === 'cli' ? '0' : '';
-    if (S.gmodo === 'cli') return desenharClientes(box, A);
-    var met = S.gmet, porCli = S.gmodo === 'mescli', cores = porCli ? coresClientes(C) : null;
-    var g = {};
-    A.linhas.forEach(function (x) { var m = String(x.data).slice(0, 7); (g[m] = g[m] || []).push(x); });
-    var ks = Object.keys(g).sort();
-    if (!ks.length) { legenda([]); box.innerHTML = '<p class="vazio">Nada no filtro.</p>'; return; }
-    var meses = [];
-    for (var m = ks[0]; m <= ks[ks.length - 1]; m = mesSeg(m)) meses.push(m);
-    var presentes = {};
-    var dados = meses.map(function (k) {
-      var t = soma(g[k] || []); t.k = k; t.v = valMet(met, t.rU, t.cU);
-      if (porCli) {
-        var sg = {};
-        (g[k] || []).forEach(function (x) { var c = cores[x.o._ct.cliente || '—']; var s0 = sg[c.rot] || (sg[c.rot] = {rot: c.rot, cor: c.cor, ord: c.ord, v: 0}); s0.v += valMet(met, x.rU, x.cU); });
-        t.segs = Object.keys(sg).map(function (r) { return sg[r]; }).sort(function (a, b) { return a.ord - b.ord; });
-        t.segs.forEach(function (s0) { if (s0.v) presentes[s0.rot] = s0; });
-        t.pos = t.segs.reduce(function (a, s0) { return a + Math.max(0, s0.v); }, 0); t.neg = t.segs.reduce(function (a, s0) { return a + Math.min(0, s0.v); }, 0);
-      }
-      return t;
-    });
-    var W = Math.max(300, box.clientWidth), H = 310, mL = 58, mR = 8, mT = 26, mB = 30;
-    var pw = W - mL - mR, ph = H - mT - mB;
-    var ys = dados.map(function (t) { return t.v; }), tv = tendencia(ys);
-    var vals = (tv || []).filter(function (v) { return v != null; });
-    dados.forEach(function (t) {
-      if (porCli) vals.push(t.pos, t.neg);
-      else if (met === 'ambos') vals.push(t.rU, t.cU);
-      else vals.push(t.v);
-    });
-    var E = escala(vals.concat(met === 'mg' ? [] : [1]));
-    var y = function (v) { return mT + ph - (v - E.lo) / (E.hi - E.lo) * ph; };
-    var band = pw / dados.length, uma = porCli || met !== 'ambos';
-    var bw = uma ? Math.max(4, Math.min(24, band * 0.5)) : Math.max(3, Math.min(24, (band * 0.72 - 2) / 2));
-    var cada = Math.ceil(46 / band); // rótulo de mês a cada N meses quando a faixa é estreita
-    var nomeG = {rec: 'Receita', cogs: 'COGS', ambos: 'Receita e COGS', mg: 'Margem'}[met];
-    var s = '<svg class="g-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (porCli ? (met === 'ambos' ? 'Receita' : nomeG) + ' por mês e cliente' : nomeG + ' por mês') + ', em US$">';
-    s += gradeY(E, y, mL, W - mR) + '<text class="g-ty g-un" x="' + (mL - 8) + '" y="11">US$</text>';
-    dados.forEach(function (t, i) {
-      var cx = mL + band * i + band / 2, barras = '';
-      if (porCli) {
-        var up = 0, dn = 0, ultUp = -1, ultDn = -1;
-        t.segs.forEach(function (s0, j) { if (s0.v > 0) ultUp = j; else if (s0.v < 0) ultDn = j; });
-        t.segs.forEach(function (s0, j) {
-          var p0;
-          if (s0.v > 0) { var yb = y(up) - (up > 0 ? 2 : 0), yt = y(up + s0.v); p0 = coluna(cx - bw / 2, yt, bw, yb - yt, s0.cor, j === ultUp); up += s0.v; }
-          else if (s0.v < 0) { var ya = y(dn) + (dn < 0 ? 2 : 0), yz = y(dn + s0.v); p0 = colunaBaixo(cx - bw / 2, ya, bw, yz - ya, s0.cor, j === ultDn); dn += s0.v; }
-          if (p0) barras += p0.replace('<path ', '<path data-c="' + esc(s0.rot) + '" data-v="' + r4(s0.v) + '" ');
-        });
-      } else if (met === 'ambos' || met === 'rec') {
-        var x0 = met === 'ambos' ? cx - bw - 1 : cx - bw / 2, yR = y(t.rRU), yT = y(t.rU), temP = t.rPU > 0;
-        barras = coluna(x0, yR, bw, y(0) - yR, COR.real, !temP) + (temP ? coluna(x0, yT, bw, yR - yT - (t.rRU > 0 ? 2 : 0), COR.prev, true) : '');
-        if (met === 'ambos') barras += coluna(cx + 1, y(t.cU), bw, y(0) - y(t.cU), COR.cogs, true);
-      } else if (met === 'cogs') barras = coluna(cx - bw / 2, y(t.cU), bw, y(0) - y(t.cU), COR.cogs, true);
-      else barras = colunaZ(cx - bw / 2, bw, t.v, y, corMg(t.v)).replace('<path ', '<path data-mg="' + r4(t.v) + '" ');
-      var al = met === 'ambos' ? 'receita ' + fUSD(t.rU) + (porCli ? '' : ', COGS ' + fUSD(t.cU)) : NOME_MET[met] + ' ' + fUSD(t.v);
-      s += '<g class="g-mes" tabindex="0" data-i="' + i + '" aria-label="' + esc(fMes(t.k)) + ': ' + esc(al) + '">' +
-        '<rect class="g-bg" x="' + (mL + band * i + 1) + '" y="' + mT + '" width="' + Math.max(1, band - 2) + '" height="' + ph + '" rx="6"/>' + barras +
-        (i % cada === 0 ? '<text class="g-tx" x="' + cx + '" y="' + (H - 10) + '">' + esc(MESES[Number(t.k.slice(5, 7)) - 1] + '/' + t.k.slice(2, 4)) + '</text>' : '') + '</g>';
-    });
-    if (tv) {
-      var pts = tv.map(function (v, i) { return v == null ? null : [mL + band * i + band / 2, y(v)]; }).filter(Boolean);
-      s += '<clipPath id="g-clip"><rect x="' + mL + '" y="' + mT + '" width="' + pw + '" height="' + ph + '"/></clipPath>' +
-        '<path class="g-tend' + (S.tend === 'linear' ? ' tr' : '') + '" clip-path="url(#g-clip)" data-v="' + tv.map(function (v) { return v == null ? '' : r4(v); }).join(';') + '" d="' + pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join('') + '"/>' +
-        (S.tend === 'mm3' ? pts.map(function (p) { return '<circle class="g-tdot" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="4"/>'; }).join('') : '');
-    }
-    s += '</svg>';
-    box.innerHTML = s;
-    var TR = tendRot(met);
-    var leg = porCli ? Object.keys(presentes).map(function (r) { return presentes[r]; }).sort(function (a, b) { return a.ord - b.ord; }).map(function (x) { return {cor: x.cor, rot: x.rot}; })
-      : met === 'ambos' ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}, {cor: COR.cogs, rot: 'COGS'}]
-      : met === 'rec' ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}]
-      : met === 'cogs' ? [{cor: COR.cogs, rot: 'COGS'}] : [{cor: COR.mg, rot: 'Margem'}, {cor: COR.mgNeg, rot: 'Margem negativa'}];
-    if (tv) leg.push({linha: 1, tr: S.tend === 'linear', rot: TR[S.tend]});
-    legenda(leg);
-    if (!tv && TR[S.tend]) { var av = document.createElement('p'); av.className = 'nota g-sem-tend'; av.textContent = S.tend === 'mm3' ? 'A média móvel precisa de pelo menos 3 meses no filtro.' : 'A tendência precisa de pelo menos 2 meses no filtro.'; box.appendChild(av); }
-    var T = dica(box);
-    var mostrar = function (i) {
-      var t = dados[i];
-      T.inicio(fMes(t.k));
-      if (porCli) t.segs.forEach(function (s0) { if (s0.v) T.linha(s0.cor, fUSD(s0.v), s0.rot); });
-      else if (met === 'ambos' || met === 'rec') { T.linha(COR.real, fUSD(t.rRU), 'receita realizada'); T.linha(COR.prev, fUSD(t.rPU), 'receita prevista'); if (met === 'ambos') T.linha(COR.cogs, fUSD(t.cU), 'COGS'); }
-      if (met === 'ambos' || met === 'rec') T.linha('', fUSD(t.rU), 'receita total');
-      else if (met === 'cogs') T.linha(porCli ? '' : COR.cogs, fUSD(t.cU), 'COGS' + (porCli ? ' total' : ''));
-      else { T.linha(porCli ? '' : corMg(t.v), fUSD(t.v) + ' (' + margemTxt(t.rU, t.cU) + ')', 'margem' + (porCli ? ' total' : '')); if (!porCli) { T.linha('', fUSD(t.rU), 'receita'); T.linha('', fUSD(t.cU), 'COGS'); } }
-      if (tv && tv[i] != null) T.linha('', fUSD(tv[i]), S.tend === 'linear' ? 'tendência linear' : 'média móvel 3 meses', 'g-lk' + (S.tend === 'linear' ? ' tr' : ''));
-      T.linha('', String(t.n), 'operação(ões): ' + t.nR + ' real. · ' + t.nP + ' prev.' + (t.nF ? ' · ' + t.nF + ' fora' : ''));
-      var cx = mL + band * i + band / 2, tw = T.el.offsetWidth;
-      T.pos(Math.max(0, cx + band / 2 + tw + 8 > W ? cx - band / 2 - tw - 4 : cx + band / 2 + 4), mT);
-    };
-    box.querySelectorAll('.g-mes').forEach(function (el) {
-      var i = Number(el.dataset.i);
-      var abrir = function () { S.mxVer = dados[i].k; render(); };
-      T.ligar(el, function () { mostrar(i); }, abrir);
-    });
-  };
-  /* barras horizontais por cliente: os clientes no eixo vertical, ordenados pelo que está sendo mostrado */
-  var barraH = function (x, yTop, w, h, cor, redondo) {
-    if (!(w > 0.5)) return '';
-    var r = redondo ? Math.min(4, w, h / 2) : 0;
-    return '<path d="M' + x + ',' + yTop + 'H' + (x + w - r) + (r ? 'A' + r + ',' + r + ' 0 0 1 ' + (x + w) + ',' + (yTop + r) : '') + 'V' + (yTop + h - r) + (r ? 'A' + r + ',' + r + ' 0 0 1 ' + (x + w - r) + ',' + (yTop + h) : '') + 'H' + x + 'Z" fill="' + cor + '"/>';
-  };
-  var barraHEsq = function (xFim, yTop, w, h, cor) { // barra de xFim para a esquerda (valor negativo)
-    if (!(w > 0.5)) return '';
-    var r = Math.min(4, w, h / 2), x = xFim - w;
-    return '<path d="M' + xFim + ',' + yTop + 'H' + (x + r) + 'A' + r + ',' + r + ' 0 0 0 ' + x + ',' + (yTop + r) + 'V' + (yTop + h - r) + 'A' + r + ',' + r + ' 0 0 0 ' + (x + r) + ',' + (yTop + h) + 'H' + xFim + 'Z" fill="' + cor + '"/>';
-  };
-  var desenharClientes = function (box, A) {
-    var met = S.gmet, g = {};
-    A.linhas.forEach(function (x) { var k = x.o._ct.cliente || '—'; (g[k] = g[k] || []).push(x); });
-    var ls = Object.keys(g).map(function (k) { var t = soma(g[k]); t.k = k; t.v = valMet(met, t.rU, t.cU); return t; }).sort(function (a, b) { return b.v - a.v || a.k.localeCompare(b.k, 'pt'); });
-    legenda(met === 'ambos' ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}, {cor: COR.cogs, rot: 'COGS'}]
-      : met === 'rec' ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}]
-      : met === 'cogs' ? [{cor: COR.cogs, rot: 'COGS'}] : [{cor: COR.mg, rot: 'Margem'}, {cor: COR.mgNeg, rot: 'Margem negativa'}]);
-    if (!ls.length) { box.innerHTML = '<p class="vazio">Nada no filtro.</p>'; return; }
-    var dois = met === 'ambos';
-    var W = Math.max(300, box.clientWidth), row = dois ? 52 : 40, bh = dois ? 16 : 18;
-    var maxLen = Math.max.apply(null, ls.map(function (t) { return t.k.length; }));
-    var mL = Math.min(Math.round(W * 0.34), Math.max(70, maxLen * 7 + 18)), mR = 92, mT = 6, mB = 26;
-    var H = mT + ls.length * row + mB, pw = Math.max(40, W - mL - mR);
-    var vals = []; ls.forEach(function (t) { if (dois) vals.push(t.rU, t.cU); else vals.push(t.v); });
-    var E = escala(vals.concat(met === 'mg' ? [] : [1]));
-    var x = function (v) { return mL + (v - E.lo) / (E.hi - E.lo) * pw; };
-    var cabe = Math.max(4, Math.floor((mL - 18) / 7));
-    var nomeG = {rec: 'Receita', cogs: 'COGS', ambos: 'Receita e COGS', mg: 'Margem'}[met];
-    var s = '<svg class="g-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + nomeG + ' por cliente, em US$">';
-    E.ticks.forEach(function (v) {
-      s += '<line class="g-grade' + (v === 0 ? ' base' : '') + '" x1="' + Math.round(x(v)) + '.5" x2="' + Math.round(x(v)) + '.5" y1="' + mT + '" y2="' + (H - mB) + '"/><text class="g-tx" x="' + x(v) + '" y="' + (H - 8) + '">' + fEixo(v) + '</text>';
-    });
-    ls.forEach(function (t, i) {
-      var y0 = mT + i * row + (row - (dois ? 2 * bh + 2 : bh)) / 2, x0 = x(0), barras = '', vFim = t.v, xFim;
-      var nome = t.k.length > cabe ? t.k.slice(0, cabe - 1) + '…' : t.k;
-      if (met === 'ambos' || met === 'rec') {
-        var xR = x(t.rRU), xT = x(t.rU), temP = t.rPU > 0, gap = t.rRU > 0 ? 2 : 0;
-        barras = barraH(x0, y0, xR - x0, bh, COR.real, !temP) + (temP ? barraH(xR + gap, y0, xT - xR - gap, bh, COR.prev, true) : '');
-        if (dois) barras += barraH(x0, y0 + bh + 2, x(t.cU) - x0, bh, COR.cogs, true);
-        vFim = t.rU; xFim = xT;
-      } else if (met === 'cogs') { barras = barraH(x0, y0, x(t.cU) - x0, bh, COR.cogs, true); xFim = x(t.cU); }
-      else { barras = t.v >= 0 ? barraH(x0, y0, x(t.v) - x0, bh, corMg(t.v), true) : barraHEsq(x0, y0, x0 - x(t.v), bh, corMg(t.v)); xFim = Math.max(x0, x(t.v)); }
-      s += '<g class="g-cli' + (S.f.cliente === t.k ? ' on' : '') + '" tabindex="0" data-i="' + i + '" data-cli="' + esc(t.k) + '" aria-label="' + esc(t.k) + ': ' + (dois ? 'receita ' + esc(fUSD(t.rU)) + ', COGS ' + esc(fUSD(t.cU)) : esc(NOME_MET[met] + ' ' + fUSD(t.v))) + '">' +
-        '<rect class="g-bg" x="2" y="' + (mT + i * row + 2) + '" width="' + (W - 4) + '" height="' + (row - 4) + '" rx="6"/>' +
-        '<text class="g-cy" x="' + (Math.min(mL, x(0)) - 10) + '" y="' + (y0 + (dois ? bh + 5 : bh - 4)) + '">' + esc(nome) + '</text>' + barras +
-        '<text class="g-vl" x="' + (xFim + 6) + '" y="' + (y0 + bh - 4) + '">US$ ' + fEixo(vFim) + '</text></g>';
-    });
-    s += '</svg>';
-    box.innerHTML = s;
-    var T = dica(box);
-    box.querySelectorAll('.g-cli').forEach(function (el) {
-      var i = Number(el.dataset.i), t = ls[i];
-      T.ligar(el, function () {
-        var nC = t.n - t.nF;
-        T.inicio(t.k);
-        if (met !== 'cogs' && met !== 'mg') { T.linha(COR.real, fUSD(t.rRU), 'receita realizada'); T.linha(COR.prev, fUSD(t.rPU), 'receita prevista'); }
-        if (met === 'ambos' || met === 'cogs') T.linha(COR.cogs, fUSD(t.cU), 'COGS');
-        if (met === 'mg') { T.linha(corMg(t.v), fUSD(t.v) + ' (' + margemTxt(t.rU, t.cU) + ')', 'margem'); T.linha('', fUSD(t.rU), 'receita'); T.linha('', fUSD(t.cU), 'COGS'); }
-        if (met === 'ambos' || met === 'rec') T.linha('', fUSD(t.rU), 'receita total');
-        if (met !== 'cogs') T.linha('', nC ? fUSD(t.rU / nC) : '—', 'receita por operação');
-        T.linha('', String(t.n), 'operação(ões): ' + t.nR + ' real. · ' + t.nP + ' prev.' + (t.nF ? ' · ' + t.nF + ' fora' : ''));
-        var tw = T.el.offsetWidth, th = T.el.offsetHeight, yb = mT + (i + 1) * row;
-        T.pos(Math.max(0, Math.min(W - tw, Math.max(x(t.v), x(0)) + 12)), yb + th + 4 > H ? Math.max(0, mT + i * row - th - 4) : yb);
-      }, function () { S.f.cliente = S.f.cliente === t.k ? '' : t.k; render(); });
-    });
   };
   /* tooltip e legenda (texto sempre por textContent) */
   var dica = function (box) {
@@ -1004,20 +840,254 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       sp.appendChild(i); sp.appendChild(document.createTextNode(it.rot)); el.appendChild(sp);
     });
   };
-  /* cor fixa por cliente: ordem da receita total de todos os arquivos (sem filtro), para o filtro não trocar as cores */
-  var PAL_CLI = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'], COR_OUTROS = '#8A9095';
-  var coresClientes = function (C) {
+  /* ---------- g26 (pedido do Hugo, 28/11/2026): gráfico de barras empilhadas por mês, no padrão do gráfico de RES que ele
+     mandou ("Custo de Real Estate por PSL por mês") e nas cores do Brand Style Guide da Halliburton (vermelhos, preto e
+     cinzas da paleta; sem transparência). Uma barra por mês com uma parte por série (contrato ou produto); por cima, uma
+     linha por série no eixo da direita: "Curvas" (o valor de cada mês) ou "Tendência linear" (a reta de cada série).
+     A legenda mostra/esconde cada série (clique; "Todos"/"Nenhum"); passar o mouse destaca a série; clicar numa parte da
+     barra mostra só aquela série (clique de novo para voltar a todas). "⬇ Excel" baixa a tabela do gráfico. O que fica
+     escondido, o tipo de linha e quantos itens mostrar ficam guardados neste arquivo (CHV('emp_<id>')). ---------- */
+  var EMP_PAL = ['#CC0000', '#43494E', '#961B24', '#979FAD', '#45181B', '#7F878D', '#D71F34', '#2A2F30', '#B92031', '#BEC4C9', '#720F1A', '#6D757A', '#000000'];
+  var EMP_OUTROS = '#A8AFB5';
+  var EMP_LIN = [['curvas', 'Curvas'], ['linear', 'Tendência linear'], ['nenhuma', 'Sem linhas']];
+  var EMP_TOPN = [5, 8, 12];
+  var _emp = {}, _empD = {};
+  var empEst = function (id, linPadrao) {
+    var e = _emp[id];
+    if (!e) {
+      e = _emp[id] = {ocultos: {}, lin: linPadrao || 'curvas', n: 8};
+      try {
+        var o = JSON.parse(localStorage.getItem(CHV('emp_' + id)) || 'null');
+        if (o) {
+          (o.ocultos || []).forEach(function (k) { e.ocultos[k] = 1; });
+          if (EMP_LIN.some(function (m) { return m[0] === o.lin; })) e.lin = o.lin;
+          if (EMP_TOPN.indexOf(o.n) >= 0) e.n = o.n;
+        }
+      } catch (x) {}
+    }
+    return e;
+  };
+  var empGuardar = function (id) { var e = _emp[id]; try { localStorage.setItem(CHV('emp_' + id), JSON.stringify({ocultos: Object.keys(e.ocultos), lin: e.lin, n: e.n})); } catch (x) {} };
+  var regLin = function (ys) {
+    var n = ys.length;
+    if (n < 2) return ys.slice();
+    var xm = (n - 1) / 2, ym = ys.reduce(function (a, v) { return a + v; }, 0) / n, sxy = 0, sxx = 0;
+    ys.forEach(function (v, i) { sxy += (i - xm) * (v - ym); sxx += (i - xm) * (i - xm); });
+    var b = sxx ? sxy / sxx : 0;
+    return ys.map(function (v, i) { return ym + b * (i - xm); });
+  };
+  // curva suave que passa pelos pontos sem "passar do ponto" (monotônica, Fritsch–Carlson)
+  var curvaMon = function (P) {
+    var n = P.length, f = function (v) { return v.toFixed(1); }, i;
+    if (!n) return '';
+    if (n < 3) return P.map(function (p, j) { return (j ? 'L' : 'M') + f(p[0]) + ',' + f(p[1]); }).join('');
+    var dx = [], m = [], t = [];
+    for (i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0]; m[i] = (P[i + 1][1] - P[i][1]) / dx[i]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+    for (i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      var a = t[i] / m[i], b = t[i + 1] / m[i], hh = a * a + b * b;
+      if (hh > 9) { var ta = 3 / Math.sqrt(hh); t[i] = ta * a * m[i]; t[i + 1] = ta * b * m[i]; }
+    }
+    var d = 'M' + f(P[0][0]) + ',' + f(P[0][1]);
+    for (i = 0; i < n - 1; i++) { var h3 = dx[i] / 3; d += 'C' + f(P[i][0] + h3) + ',' + f(P[i][1] + t[i] * h3) + ' ' + f(P[i + 1][0] - h3) + ',' + f(P[i + 1][1] - t[i + 1] * h3) + ' ' + f(P[i + 1][0]) + ',' + f(P[i + 1][1]); }
+    return d;
+  };
+  // D: {id, tit, nota, meses:[AAAA-MM], todas:[{k, rot, sub, v:[por mês], tot, cor?}], topN, linPadrao, un, rotSerie, vazio, extra (HTML), excel()}
+  var cartaoEmp = function (D) {
+    var e = empEst(D.id, D.linPadrao);
+    _empD[D.id] = D;
+    var tg = '<div class="vis-tg emp-lintg" role="group" aria-label="Linhas do gráfico">' + EMP_LIN.map(function (m) { return '<button type="button" class="' + (e.lin === m[0] ? 'on' : '') + '" data-emplin="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
+    var nsel = D.topN ? '<label class="g-ctl emp-n">Mostrar <select data-empn>' + EMP_TOPN.map(function (n) { return '<option value="' + n + '"' + (e.n === n ? ' selected' : '') + '>' + n + ' maiores</option>'; }).join('') + '</select></label>' : '';
+    return '<div class="card g-card emp-card" data-emp="' + D.id + '"><div class="card-h"><h2>' + esc(D.tit) + '</h2>' + nsel + tg +
+      '<button type="button" class="btn-o emp-xls" title="Baixar a tabela do gráfico em Excel">⬇ Excel</button>' + (D.extra || '') + '</div>' +
+      '<div class="emp-legw"><div class="emp-leg" role="group" aria-label="Séries do gráfico: clique para mostrar ou esconder"></div>' +
+      '<span class="emp-legb"><button type="button" class="btn-o emp-todos">Todos</button><button type="button" class="btn-o emp-nenhum">Nenhum</button></span></div>' +
+      '<div class="graf emp-graf"></div><p class="nota">' + D.nota + '</p></div>';
+  };
+  var empSeries = function (D, e) {
+    if (!D.topN || D.todas.length <= e.n) return D.todas.map(function (x, i) { return Object.assign({cor: x.cor || EMP_PAL[i % EMP_PAL.length]}, x); });
+    var top = D.todas.slice(0, e.n).map(function (x, i) { return Object.assign({cor: EMP_PAL[i % EMP_PAL.length]}, x); });
+    var resto = D.todas.slice(e.n), v = D.meses.map(function (m, i) { return resto.reduce(function (a, x) { return a + (x.v[i] || 0); }, 0); });
+    return top.concat([{k: '__outros', rot: 'Outros (' + resto.length + ')', sub: resto.length + ' item(ns) somados', cor: EMP_OUTROS, v: v, tot: v.reduce(function (a, b) { return a + b; }, 0), outros: resto}]);
+  };
+  var desenharEmp = function (card) {
+    var id = card.dataset.emp, D = _empD[id];
+    if (!D) return;
+    var e = empEst(id, D.linPadrao), box = card.querySelector('.emp-graf'), leg = card.querySelector('.emp-leg');
+    var SR = empSeries(D, e), fmt = D.fmt || fUSD;
+    var realce = function (ci) {
+      var svg = box.querySelector('svg');
+      if (svg) {
+        svg.classList.toggle('emp-hl', ci >= 0);
+        svg.querySelectorAll('[data-c]').forEach(function (el) { el.classList.toggle('on', Number(el.dataset.c) === ci); });
+        if (ci >= 0) svg.querySelectorAll('.emp-lins [data-c="' + ci + '"]').forEach(function (el) { el.parentNode.appendChild(el); }); // a linha destacada fica por cima
+      }
+      leg.querySelectorAll('.emp-chip').forEach(function (b) { b.classList.toggle('hl', Number(b.dataset.c) === ci); });
+    };
+    var desenhar = function () {
+      SR = empSeries(D, e);
+      // legenda: um botão por série (texto sempre por textContent)
+      leg.textContent = '';
+      SR.forEach(function (sr, ci) {
+        var off = !!e.ocultos[sr.k], b = document.createElement('button');
+        b.type = 'button'; b.className = 'emp-chip' + (off ? ' off' : ''); b.dataset.c = ci; b.setAttribute('aria-pressed', off ? 'false' : 'true');
+        b.title = (off ? 'Mostrar ' : 'Esconder ') + sr.rot + (sr.sub ? ' (' + sr.sub + ')' : '') + ' · ' + fmt(sr.tot);
+        var i = document.createElement('i'); i.style.background = sr.cor; b.appendChild(i);
+        var sp = document.createElement('span'); sp.textContent = sr.rot; b.appendChild(sp);
+        b.addEventListener('click', function () { if (e.ocultos[sr.k]) delete e.ocultos[sr.k]; else e.ocultos[sr.k] = 1; empGuardar(id); desenhar(); });
+        b.addEventListener('pointerenter', function () { if (!e.ocultos[sr.k]) realce(ci); });
+        b.addEventListener('pointerleave', function () { realce(-1); });
+        leg.appendChild(b);
+      });
+      var vis = SR.filter(function (sr) { return !e.ocultos[sr.k]; });
+      var n = D.meses.length;
+      if (!n || !SR.length) { box.innerHTML = '<p class="vazio">' + esc(D.vazio || 'Nada no filtro.') + '</p>'; box.style.minHeight = '0'; return; }
+      box.style.minHeight = '';
+      if (!vis.length) { box.innerHTML = '<p class="vazio">Nenhuma série marcada na legenda — clique em “Todos” ou em um item da legenda.</p>'; return; }
+      var tot = D.meses.map(function (m, i) { return vis.reduce(function (a, sr) { return a + Math.max(0, sr.v[i] || 0); }, 0); });
+      var lin = e.lin !== 'nenhuma' ? e.lin : null;
+      var linV = lin ? vis.map(function (sr) { return lin === 'linear' ? regLin(sr.v) : sr.v; }) : [];
+      var W = Math.max(320, box.clientWidth), H = 340, mL = 62, mR = lin ? 66 : 14, mT = 26, mB = 32;
+      var pw = W - mL - mR, ph = H - mT - mB;
+      var E = escala(tot.concat([1]), 5);
+      var y = function (v) { return mT + ph - (v - E.lo) / (E.hi - E.lo) * ph; };
+      var ER = lin ? escala([].concat.apply([], linV).concat([1]), 5) : null;
+      var yR = lin ? function (v) { return mT + ph - (v - ER.lo) / (ER.hi - ER.lo) * ph; } : null;
+      var band = pw / n, bw = Math.max(6, Math.min(56, band * 0.62)), cada = Math.ceil(48 / band), comTot = band >= 46;
+      var s = '<svg class="g-svg emp-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(D.tit) + '">';
+      s += gradeY(E, y, mL, W - mR) + '<text class="g-ty g-un" x="' + (mL - 8) + '" y="11">' + esc(D.un || 'US$') + '</text>';
+      if (lin) {
+        s += ER.ticks.map(function (v) { return '<text class="g-ty emp-ty2" x="' + (W - mR + 8) + '" y="' + (yR(v) + 4) + '">' + fEixo(v) + '</text>'; }).join('') +
+          '<text class="g-ty g-un emp-ty2" x="' + (W - mR + 8) + '" y="11">' + (lin === 'linear' ? 'tendência' : 'por série') + '</text>';
+      }
+      D.meses.forEach(function (k, i) {
+        var cx = mL + band * i + band / 2, acc = 0, segs = '', ult = -1;
+        vis.forEach(function (sr, j) { if ((sr.v[i] || 0) > 0) ult = j; });
+        vis.forEach(function (sr, j) {
+          var v = sr.v[i] || 0;
+          if (!(v > 0)) return;
+          var yb = y(acc), yt = y(acc + v), p = coluna(cx - bw / 2, yt, bw, yb - yt, sr.cor, j === ult);
+          if (p) segs += p.replace('<path ', '<path class="emp-seg" data-c="' + SR.indexOf(sr) + '" data-v="' + r4(v) + '" ');
+          acc += v;
+        });
+        s += '<g class="g-mes emp-mes" tabindex="0" data-i="' + i + '" aria-label="' + esc(fMes(k) + ': total ' + fmt(tot[i])) + '">' +
+          '<rect class="g-bg" x="' + (mL + band * i + 1) + '" y="' + mT + '" width="' + Math.max(1, band - 2) + '" height="' + ph + '" rx="6"/>' + segs +
+          (i % cada === 0 ? '<text class="g-tx" x="' + cx + '" y="' + (H - 10) + '">' + esc(rotMesC(k)) + '</text>' : '') + '</g>';
+      });
+      if (lin) {
+        s += '<clipPath id="emp-clip-' + id + '"><rect x="' + mL + '" y="' + (mT - 4) + '" width="' + pw + '" height="' + (ph + 8) + '"/></clipPath><g class="emp-lins" clip-path="url(#emp-clip-' + id + ')">';
+        vis.forEach(function (sr, j) {
+          var ci = SR.indexOf(sr), P = linV[j].map(function (v, i) { return [mL + band * i + band / 2, yR(v)]; });
+          var d = lin === 'linear' ? (P.length > 1 ? 'M' + P[0][0].toFixed(1) + ',' + P[0][1].toFixed(1) + 'L' + P[P.length - 1][0].toFixed(1) + ',' + P[P.length - 1][1].toFixed(1) : '') : curvaMon(P);
+          var g0 = '<g data-c="' + ci + '">';
+          if (d) g0 += '<path class="emp-halo" d="' + d + '"/><path class="emp-lin' + (lin === 'linear' ? ' tr' : '') + '" data-c="' + ci + '" data-v="' + linV[j].map(r4).join(';') + '" stroke="' + sr.cor + '" d="' + d + '"/>';
+          if (lin === 'curvas' || P.length < 2) g0 += P.map(function (p) { return '<circle class="emp-dot" data-c="' + ci + '" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + sr.cor + '"/>'; }).join('');
+          s += g0 + '</g>';
+        });
+        s += '</g>';
+      }
+      // total de cada mês em cima da barra (por cima das linhas, com contorno branco para ler)
+      if (comTot) s += '<g class="emp-tots">' + D.meses.map(function (k, i) { return tot[i] > 0 ? '<text class="emp-tot" x="' + (mL + band * i + band / 2) + '" y="' + (y(tot[i]) - 6) + '">' + fEixo(tot[i]) + '</text>' : ''; }).join('') + '</g>';
+      s += '</svg>';
+      box.innerHTML = s;
+      var svg = box.querySelector('svg'), T = dica(box);
+      svg.addEventListener('pointerover', function (ev) { var c = ev.target.closest && ev.target.closest('.emp-seg'); realce(c ? Number(c.dataset.c) : -1); });
+      svg.addEventListener('pointerleave', function () { realce(-1); });
+      svg.addEventListener('click', function (ev) {
+        var c = ev.target.closest && ev.target.closest('.emp-seg');
+        if (!c) return;
+        var sr = SR[Number(c.dataset.c)], so = SR.every(function (x) { return x === sr ? !e.ocultos[x.k] : !!e.ocultos[x.k]; });
+        e.ocultos = {};
+        if (!so) SR.forEach(function (x) { if (x !== sr) e.ocultos[x.k] = 1; });
+        empGuardar(id); desenhar();
+      });
+      box.querySelectorAll('.emp-mes').forEach(function (el) {
+        var i = Number(el.dataset.i);
+        T.ligar(el, function () {
+          T.inicio(fMes(D.meses[i]));
+          var ord = vis.filter(function (sr) { return sr.v[i]; }).sort(function (a, b) { return b.v[i] - a.v[i]; });
+          ord.slice(0, 12).forEach(function (sr) { T.linha(sr.cor, fmt(sr.v[i]), sr.rot); });
+          if (ord.length > 12) T.linha('', '+' + (ord.length - 12), 'outros com valor neste mês');
+          T.linha('', fmt(tot[i]), 'total' + (vis.length < SR.length ? ' dos marcados' : ''));
+          if (lin === 'linear' && vis.length === 1) T.linha('', fmt(linV[0][i]), 'tendência linear', 'g-lk tr');
+          var cx = mL + band * i + band / 2, tw = T.el.offsetWidth;
+          T.pos(Math.max(0, cx + band / 2 + tw + 8 > W ? cx - band / 2 - tw - 4 : cx + band / 2 + 4), mT);
+        }, function (ev) { // clicar no mês (fora das barras) — na receita, mostra o mês na matriz
+          if (ev && ev.target && ev.target.closest && ev.target.closest('.emp-seg')) return;
+          if (D.aoClicarMes) D.aoClicarMes(D.meses[i]);
+        });
+      });
+    };
+    card.querySelectorAll('[data-emplin]').forEach(function (b) {
+      b.onclick = function () { e.lin = b.dataset.emplin; empGuardar(id); card.querySelectorAll('[data-emplin]').forEach(function (x) { x.classList.toggle('on', x === b); }); desenhar(); };
+    });
+    var sn = card.querySelector('[data-empn]');
+    if (sn) sn.onchange = function () { e.n = Number(sn.value) || 8; empGuardar(id); desenhar(); };
+    card.querySelector('.emp-todos').onclick = function () { e.ocultos = {}; empGuardar(id); desenhar(); };
+    card.querySelector('.emp-nenhum').onclick = function () { e.ocultos = {}; SR.forEach(function (x) { e.ocultos[x.k] = 1; }); empGuardar(id); desenhar(); };
+    card.querySelector('.emp-xls').onclick = function () {
+      var X = D.excel ? D.excel() : null, wb = XLSX.utils.book_new();
+      if (!X) {
+        var vis = SR.filter(function (sr) { return !e.ocultos[sr.k]; });
+        var cab = [D.rotSerie || 'Série'].concat(D.meses.map(fMes)).concat(['Total']);
+        var aoa = [cab].concat(vis.map(function (sr) { return [sr.rot].concat(sr.v.map(r4)).concat([r4(sr.tot)]); }));
+        aoa.push(['Total'].concat(D.meses.map(function (m, i) { return r4(vis.reduce(function (a, sr) { return a + (sr.v[i] || 0); }, 0)); })).concat([r4(vis.reduce(function (a, sr) { return a + sr.tot; }, 0))]));
+        X = {arq: D.arq || 'EARL_grafico', abas: [[D.aba || 'Gráfico', aoa]], larg: [34].concat(D.meses.map(function () { return 13; })).concat([15])};
+      }
+      X.abas.forEach(function (a) { var ws = XLSX.utils.aoa_to_sheet(a[1]); ws['!cols'] = (X.larg || []).map(function (w) { return {wch: w}; }); XLSX.utils.book_append_sheet(wb, ws, a[0].slice(0, 31)); });
+      baixarXlsx(wb, X.arq + '_' + hojeTxt() + '.xlsx');
+    };
+    desenhar();
+  };
+  var empDesenharTodos = function () { document.querySelectorAll('.emp-card').forEach(desenharEmp); };
+  /* receita por contrato e mês (aba "Receita e COGS", embaixo da matriz): receita em US$ com o risco de cada operação
+     (realizada + prevista), sem o COGS (pedido do Hugo). Cor fixa por contrato: a ordem da receita total de todos os
+     arquivos (sem filtro), para a cor não mudar quando se filtra. */
+  var coresCts = function (C) {
     var tot = {}, tudo = {noPer: function () { return true; }};
-    C.contratos.forEach(function (c) { tot[c.cliente || '—'] = tot[c.cliente || '—'] || 0; });
-    C.ops.forEach(function (o) { var v = valorOp(o, tudo), k = o._ct.cliente || '—'; tot[k] = (tot[k] || 0) + (v ? v.rU : 0); });
-    var ks = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] || a.localeCompare(b, 'pt'); });
-    var muitos = ks.length > PAL_CLI.length, m = {};
-    ks.forEach(function (k, i) { m[k] = muitos && i >= PAL_CLI.length - 1 ? {cor: COR_OUTROS, rot: 'Outros clientes', ord: PAL_CLI.length - 1} : {cor: PAL_CLI[i], rot: k, ord: i}; });
+    C.contratos.forEach(function (c) { tot[c.id] = 0; });
+    C.ops.forEach(function (o) { var v = valorOp(o, tudo); tot[o.contratoId] = (tot[o.contratoId] || 0) + (v ? v.rU : 0); });
+    var m = {};
+    Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] || String(a).localeCompare(String(b)); }).forEach(function (k, i) { m[k] = EMP_PAL[i % EMP_PAL.length]; });
     return m;
+  };
+  var cartaoRecCt = function (C, A) {
+    var g = {}, ks = {}, cores = coresCts(C);
+    A.linhas.forEach(function (x) {
+      var m = String(x.data).slice(0, 7), id = x.o.contratoId || x.o._ct.id;
+      ks[m] = 1;
+      var sr = g[id] || (g[id] = {k: id, rot: x.o._ct.nome || '—', sub: x.o._ct.cliente || '', vm: {}, rm: {}, pm: {}});
+      sr.vm[m] = (sr.vm[m] || 0) + x.rU;
+      if (x.tipo === 'real') sr.rm[m] = (sr.rm[m] || 0) + x.rU; else sr.pm[m] = (sr.pm[m] || 0) + x.rU;
+    });
+    var o = Object.keys(ks).sort(), meses = [];
+    if (o.length) for (var m = o[0]; m <= o[o.length - 1]; m = mesSeg(m)) meses.push(m);
+    var todas = Object.keys(g).map(function (k) {
+      var sr = g[k];
+      sr.v = meses.map(function (m) { return sr.vm[m] || 0; });
+      sr.tot = sr.v.reduce(function (a, b) { return a + b; }, 0);
+      sr.cor = cores[k] || EMP_OUTROS;
+      return sr;
+    }).filter(function (sr) { return sr.v.some(function (v) { return v; }); }).sort(function (a, b) { return b.tot - a.tot || String(a.rot).localeCompare(String(b.rot), 'pt'); });
+    return cartaoEmp({id: 'recct', tit: 'Receita por contrato e mês (US$)', meses: meses, todas: todas, linPadrao: 'curvas', un: 'US$', rotSerie: 'Contrato',
+      vazio: 'Nenhuma receita no filtro.', aoClicarMes: verMesNaTabela, extra: '<button class="btn-o g-ocultar" data-a="grafOcultar">Ocultar gráfico</button>',
+      nota: 'Receita em US$ (realizada + prevista, com o risco de cada operação), no período e nos filtros escolhidos: uma barra por mês com uma parte por contrato. As linhas (eixo da direita) mostram cada contrato mês a mês (“Curvas”) ou a reta da tendência de cada contrato (“Tendência linear”). Clique na legenda para mostrar ou esconder um contrato (“Todos”/“Nenhum” para todos de uma vez); passe o mouse para destacar; clique numa parte da barra para ver só aquele contrato (clique de novo para voltar); clique no mês, fora das barras, para ver o mês na tabela acima. Cada contrato tem sempre a mesma cor.',
+      excel: function () {
+        var cab = ['Contrato', 'Cliente'].concat(meses.map(fMes)).concat(['Total']);
+        var lin = function (sr, c) { var vs = meses.map(function (m) { return r4(sr[c][m] || 0); }); return [sr.rot, sr.sub].concat(vs).concat([r4(vs.reduce(function (a, b) { return a + b; }, 0))]); };
+        var aba = function (c) {
+          var l = todas.map(function (sr) { return lin(sr, c); });
+          l.push(['Total', ''].concat(meses.map(function (m) { return r4(todas.reduce(function (a, sr) { return a + (sr[c][m] || 0); }, 0)); })).concat([r4(todas.reduce(function (a, sr) { return a + meses.reduce(function (b, m) { return b + (sr[c][m] || 0); }, 0); }, 0))]));
+          return [cab].concat(l);
+        };
+        return {arq: 'EARL_Receita_por_contrato', abas: [['Receita US$', aba('vm')], ['Realizada US$', aba('rm')], ['Prevista US$', aba('pm')]], larg: [34, 18].concat(meses.map(function () { return 13; })).concat([15])};
+      }});
   };
   var tRedim = null;
   var largAnt = window.innerWidth;
-  window.addEventListener('resize', function () { if (window.innerWidth === largAnt) return; largAnt = window.innerWidth; clearTimeout(tRedim); tRedim = setTimeout(function () { if ((S.tab === 'receita' && S.graf && $('#graf')) || S.tab === 'cmp' || S.tab === 'graficos') render(); else ajustarTw15(); }, 150); });
+  window.addEventListener('resize', function () { if (window.innerWidth === largAnt) return; largAnt = window.innerWidth; clearTimeout(tRedim); tRedim = setTimeout(function () { if (S.tab === 'cmp' || S.tab === 'graficos') render(); else { empDesenharTodos(); ajustarTw15(); } }, 150); });
   /* ---------- g25 (pedido do Hugo, 28/11/2026): aba "Gráficos" — barras verticais. Cada gráfico tem a sua escolha de
      itens (botão "Itens ▾", vale só para aquele gráfico; o que se desmarca fica guardado) e quantos mostrar (os maiores
      primeiro). Respeitam os filtros do topo (ano, quarto, mês, cliente, contrato, região, tipo). Valores em US$, com o
@@ -1233,7 +1303,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     h += '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div>';
     h += telas[S.tab] ? telas[S.tab](C, F, A) : '';
     app.innerHTML = h;
-    if (S.tab === 'receita' && S.graf) desenharGrafico(A, C);
+    empDesenharTodos(); // g26: gráficos de barras empilhadas (receita por contrato; químicas e casing por mês)
     if (S.tab === 'graficos') desenharGf();
     if (S.tab === 'cmp' && _cmp) { var ge = $('#g-evo'); if (ge) desenharEvolucao(ge, _cmp.serie); document.querySelectorAll('.g-var-box').forEach(function (el) { desenharVarMes(el, _cmp, el.dataset.k); }); }
     if (S.mxVer) { verMesNaTabela(S.mxVer); S.mxVer = null; }
@@ -1400,7 +1470,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         '<p class="nota">Receita e COGS = realizado (consumo lançado) + previsto (operações ainda sem consumo), × (1 − risco da operação). Operações com risco 100% ficam fora. “Uso do contrato” = valor consumido ÷ valor contratado. Clique no contrato para filtrar a página; clique no título de uma coluna para ordenar e no ▾ para escolher os itens.</p></div>';
     },
     receita: function (C, F, A) {
-      return cartoesQuartos(C) + (S.graf ? cartaoGrafico() : '') + cartaoMatriz(F, A);
+      return cartoesQuartos(C) + cartaoMatriz(F, A) + (S.graf ? cartaoRecCt(C, A) : ''); // g26: o gráfico vem embaixo da matriz
     },
     ppu: function (C, F, A) {
       var l = A.ppu.filter(function (x) { return !S.soComConsumo || x.cons > 0 || x.aR > 0; });
@@ -1638,7 +1708,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var per = periodoTxt();
     var barraM = '<div class="dd-bar"><span class="dd-l">Mostrar até</span><span class="dd-ate">' + MX_ATE.map(function (t, i) { return '<button class="btn-o" data-mxmostrar="' + i + '">' + t + '</button>'; }).join('') + '</span>' +
       '<span class="sp"></span><button class="btn-o mx-xls" data-a="mxExcel"' + (qs.length ? '' : ' disabled') + ' title="Baixa a tabela como está na tela (as linhas abertas)">⬇ Excel desta tabela</button></div>';
-    return '<div class="card mx-card"><div class="card-h"><h2>Receita e COGS — ' + esc(S.f.ano || '') + (per ? ' · ' + esc(per) : '') + ' (US$)</h2>' + (S.graf ? '' : '<button class="btn-o g-mostrar" data-a="grafMostrar">Mostrar gráfico por mês</button>') + '</div>' + barraM + tab +
+    return '<div class="card mx-card"><div class="card-h"><h2>Receita e COGS — ' + esc(S.f.ano || '') + (per ? ' · ' + esc(per) : '') + ' (US$)</h2>' + (S.graf ? '' : '<button class="btn-o g-mostrar" data-a="grafMostrar">Mostrar gráfico de receita por contrato</button>') + '</div>' + barraM + tab +
       '<p class="nota">Clientes nas linhas (clique para abrir contrato, sonda, poço, operação e itens PPU); quartos e meses nas colunas, com o total de cada quarto (em verde) e o total. ' +
       'Valores em US$, com o risco de cada operação aplicado: realizada pela data do serviço, prevista pela data planejada. Célula vazia = sem operação no mês; operação com risco 100% em cinza, com 0,00.</p></div>';
   };
@@ -2151,7 +2221,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     });
     var tab = S.tab === 'fontes' || (S.tab === 'cmp' && !regs.length) ? 'receita' : S.tab;
     var dados = {tipo: 'EARL-Gerencial-Compartilhado', formato: 1, versao: VERSAO, geradoEm: new Date().toISOString(), soFiltro: desc, pacotes: pacs, registros: regs,
-      estado: {tab: tab, f: Object.assign({}, S.f, {busca: ''}), gmet: S.gmet, gmodo: S.gmodo, tend: S.tend, graf: S.graf, cmp: {base: S.cmp.base, sel: S.cmp.sel.slice(), soMud: S.cmp.soMud}}};
+      estado: {tab: tab, f: Object.assign({}, S.f, {busca: ''}), gmet: S.gmet, graf: S.graf, cmp: {base: S.cmp.base, sel: S.cmp.sel.slice(), soMud: S.cmp.soMud}}};
     var clone = document.documentElement.cloneNode(true);
     ['#msg', '#dlg', '#tfPop', '#earlger-dados', '#earlger-embutido'].forEach(function (sel) { var e = clone.querySelector(sel); if (e) e.parentNode.removeChild(e); });
     clone.classList.remove('emb');
@@ -2293,7 +2363,65 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       return '<tr><td colspan="7">Total' + (vis.length < lista.length ? ' (' + vis.length + ' de ' + lista.length + ')' : '') + '</td><td class="n">' + fUSD(tU) + (tB ? sub(fBRL(tB)) : '') + '</td><td></td></tr>';
     }});
     return '<div class="card"><h2>' + esc(tit) + ' — planejado, lançado, a realizar e COGS</h2>' + T.html +
-      '<p class="nota">Planejado = previsto nas operações com data no período. Lançado = consumo informado pelo engenheiro. A realizar = previsto nas operações ainda sem consumo. COGS = (lançado + a realizar) × COGS unitário, × (1 − risco).</p></div>';
+      '<p class="nota">Planejado = previsto nas operações com data no período. Lançado = consumo informado pelo engenheiro. A realizar = previsto nas operações ainda sem consumo. COGS = (lançado + a realizar) × COGS unitário, × (1 − risco).</p></div>' +
+      telaMatMes(tit, lista, id);
+  };
+  /* g26 (pedido do Hugo, 28/11/2026): "preciso ver o consumo de química e casing por mês por produto — uma tabela e um
+     gráfico com os itens mais utilizados". Tabela produto × mês (quantidade ou COGS em US$) e gráfico de barras
+     empilhadas com os produtos de maior COGS no período (os outros somados em "Outros"). Mês = data do serviço nas
+     operações concluídas e data prevista nas outras; quantidade e COGS × (1 − risco), como o COGS da tabela acima. */
+  var mesesDe = function (lista, campo) {
+    var ks = {};
+    lista.forEach(function (x) { Object.keys(x[campo] || {}).forEach(function (k) { ks[k] = 1; }); });
+    var o = Object.keys(ks).sort(), r = [];
+    if (!o.length) return r;
+    for (var m = o[0]; m <= o[o.length - 1]; m = mesSeg(m)) r.push(m);
+    return r;
+  };
+  var rotMesC = function (k) { return MESES[Number(k.slice(5, 7)) - 1] + '/' + k.slice(2, 4); };
+  var telaMatMes = function (tit, lista, id) {
+    var med = S.matMed === 'q' ? 'q' : 'u', campo = med === 'q' ? 'mq' : 'mu';
+    var ls = lista.filter(function (x) { return Object.keys(x.mq).some(function (k) { return x.mq[k]; }); });
+    var meses = mesesDe(ls, 'mq');
+    var fq = nf(0, 2), fu = nf(0, 0);
+    var val = function (x, k) { return x[campo][k] || 0; };
+    var tot = function (x) { return meses.reduce(function (a, k) { return a + val(x, k); }, 0); };
+    var fm = med === 'q' ? fq : fu;
+    var cols = [
+      {t: 'SAP', h: function (x) { return esc(x.sap || '—'); }, v: function (x) { return String(x.sap || ''); }, f: function (x) { return x.sap; }},
+      {t: 'Produto', h: function (x) { return esc(x.nome || '—'); }, v: function (x) { return x.nome || ''; }, f: function (x) { return x.nome; }},
+      {t: 'Unid.', h: function (x) { return esc(x.unid || ''); }, v: function (x) { return x.unid || ''; }, f: function (x) { return x.unid; }}
+    ].concat(meses.map(function (k) {
+      return {t: rotMesC(k), n: 1, h: function (x) { var v = val(x, k); return v ? fm(v) : '<span class="sub2">—</span>'; }, v: function (x) { return val(x, k); }};
+    })).concat([{t: 'Total', n: 1, h: function (x) { return '<b>' + fm(tot(x)) + '</b>'; }, v: tot}]);
+    var ord = ls.slice().sort(function (a, b) { return (b.cU - a.cU) || (tot(b) - tot(a)) || String(a.nome).localeCompare(String(b.nome), 'pt'); });
+    var T = tabelaF(id + 'Mes', cols, ord, {cls: 't-mes', rod: function (vis) {
+      if (med === 'q') return '<tr><td colspan="' + cols.length + '">' + vis.length + ' produto(s) · as quantidades estão na unidade de cada produto (veja o COGS em US$ para somar)</td></tr>';
+      return '<tr><td colspan="3">Total' + (vis.length < ord.length ? ' (' + vis.length + ' de ' + ord.length + ')' : '') + '</td>' + meses.map(function (k) { return '<td class="n">' + fu(vis.reduce(function (a, x) { return a + val(x, k); }, 0)) + '</td>'; }).join('') +
+        '<td class="n"><b>' + fu(vis.reduce(function (a, x) { return a + tot(x); }, 0)) + '</b></td></tr>';
+    }});
+    var tg = '<div class="vis-tg mat-med" role="group" aria-label="O que mostrar na tabela"><button type="button" class="' + (med === 'q' ? 'on' : '') + '" data-a="matMed" data-v="q">Quantidade</button><button type="button" class="' + (med === 'u' ? 'on' : '') + '" data-a="matMed" data-v="u">COGS (US$)</button></div>';
+    var h = '<div class="card mat-mes"><div class="card-h"><h2>' + esc(tit) + ' — consumo por mês' + (med === 'u' ? ' (COGS em US$)' : ' (quantidade)') + '</h2>' + tg + '</div>' +
+      (meses.length ? T.html : '<p class="vazio">Nenhum consumo de ' + esc(tit.toLowerCase()) + ' no filtro.</p>') +
+      '<p class="nota">Cada coluna é um mês: o lançado nas operações concluídas (pela data do serviço) e o previsto nas outras (pela data prevista), × (1 − risco). ' + (med === 'q' ? 'Quantidade na unidade de cada produto.' : 'COGS = quantidade × COGS unitário, em US$.') + ' Clique no título de uma coluna para ordenar e no ▾ para escolher os itens.</p></div>';
+    // gráfico dos itens mais usados (COGS em US$, que dá para somar entre produtos de unidades diferentes)
+    var mu = mesesDe(ls, 'mu');
+    var todas = ls.filter(function (x) { return x.cU > 0 || Object.keys(x.mu).some(function (k) { return x.mu[k]; }); }).map(function (x) {
+      var v = mu.map(function (k) { return x.mu[k] || 0; });
+      return {k: x.k, rot: x.nome || x.sap || '—', sub: (x.sap ? 'SAP ' + x.sap : '') + (x.unid ? ' · ' + x.unid : ''), v: v, q: mu.map(function (k) { return x.mq[k] || 0; }), unid: x.unid, tot: v.reduce(function (a, b) { return a + b; }, 0)};
+    }).sort(function (a, b) { return b.tot - a.tot || String(a.rot).localeCompare(String(b.rot), 'pt'); });
+    var nm = id === 'cas' ? 'Casing' : 'Quimicas';
+    h += cartaoEmp({id: id + 'G', tit: tit + ' — itens mais usados por mês (COGS, US$)', meses: mu, todas: todas, topN: true, linPadrao: 'nenhuma', un: 'US$', rotSerie: 'Produto',
+      vazio: 'Nenhum consumo com COGS em US$ no filtro.',
+      nota: 'Uma barra por mês com o COGS (US$, × (1 − risco)) dos produtos de maior COGS no período; os outros ficam somados em “Outros”. Clique na legenda para mostrar ou esconder um produto (“Todos”/“Nenhum” para todos de uma vez); passe o mouse para destacar; clique numa parte da barra para ver só aquele produto (clique de novo para voltar). As linhas mostram cada produto mês a mês (“Curvas”) ou a reta da tendência (“Tendência linear”), no eixo da direita.',
+      excel: function () {
+        var cab = ['SAP', 'Produto', 'Unid.'].concat(meses.map(fMes)).concat(['Total']);
+        var lin = function (x, c) { var vs = meses.map(function (k) { return r4(x[c][k] || 0); }); return [x.sap || '', x.nome || '', x.unid || ''].concat(vs).concat([r4(vs.reduce(function (a, b) { return a + b; }, 0))]); };
+        var lu = ord.map(function (x) { return lin(x, 'mu'); });
+        lu.push(['', 'Total', ''].concat(meses.map(function (k) { return r4(ord.reduce(function (a, x) { return a + (x.mu[k] || 0); }, 0)); })).concat([r4(ord.reduce(function (a, x) { return a + meses.reduce(function (b, k) { return b + (x.mu[k] || 0); }, 0); }, 0))]));
+        return {arq: 'EARL_' + nm + '_por_mes', abas: [['Quantidade por mês', [cab].concat(ord.map(function (x) { return lin(x, 'mq'); }))], ['COGS US$ por mês', [cab].concat(lu)]], larg: [12, 40, 8].concat(meses.map(function () { return 12; })).concat([14])};
+      }});
+    return h;
   };
 
   /* ---------- Excel ---------- */
@@ -2334,7 +2462,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   document.addEventListener('click', function (e) {
     var ab = e.target.closest && e.target.closest('[data-abrirop]');
     if (ab) { e.preventDefault(); e.stopPropagation(); try { window.parent.engAbrirOperacao(ab.getAttribute('data-abrirop')); } catch (x) {} return; } // g24: abre a janela da operação no Forecast
-    var t = e.target.closest('[data-a],[data-tab],[data-ct],[data-rm],[data-gmodo],[data-mx],[data-mxmostrar],[data-q],[data-mesb],[data-qb],[data-gmet],[data-cx],[data-cxmostrar],[data-regdel],[data-tfsort],[data-tff],[data-tfclr]');
+    var t = e.target.closest('[data-a],[data-tab],[data-ct],[data-rm],[data-mx],[data-mxmostrar],[data-q],[data-mesb],[data-qb],[data-gmet],[data-cx],[data-cxmostrar],[data-regdel],[data-tfsort],[data-tff],[data-tfclr]');
     if ($('#tfPop') && !e.target.closest('#tfPop') && !e.target.closest('[data-tff]')) fecharFiltroTab(); // clique fora fecha o painel de seleção
     if (e.target.id === 'dlg') { fecharDlg(); return; } // clique fora da janela fecha
     if (S.mesPop && !e.target.closest('.mes-f')) { S.mesPop = false; S.mesPasso = 0; if (!t) { render(); return; } } // clique fora fecha o seletor de meses
@@ -2370,7 +2498,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (t.dataset.cx != null) { var CM = S.cmp; if (CM.abertos[t.dataset.cx]) delete CM.abertos[t.dataset.cx]; else CM.abertos[t.dataset.cx] = 1; render(); return; }
     if (t.dataset.cxmostrar != null) { S.cmp.mostrar = Number(t.dataset.cxmostrar); render(); return; }
     if (t.dataset.regdel) { removerRegistro(t.dataset.regdel); return; }
-    if (t.dataset.gmodo) { S.gmodo = t.dataset.gmodo; try { localStorage.setItem(CHV('gmodo'), S.gmodo); } catch (x) {} render(); return; }
     if (t.dataset.mx != null) { var M = S.mx; if (M.abertos[t.dataset.mx]) delete M.abertos[t.dataset.mx]; else M.abertos[t.dataset.mx] = 1; render(); return; }
     if (t.dataset.mxmostrar != null) { S.mx.mostrar = Number(t.dataset.mxmostrar); render(); return; }
     if (t.dataset.tab) { S.tab = t.dataset.tab; try { localStorage.setItem(CHV('tab'), S.tab); } catch (x) {} render(); return; }
@@ -2380,6 +2507,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (a === 'arq') $('#inArq').click();
     else if (a === 'pasta') $('#inPasta').click();
     else if (a === 'excel') excel();
+    else if (a === 'matMed') { S.matMed = t.dataset.v === 'q' ? 'q' : 'u'; try { localStorage.setItem(CHV('matmed'), S.matMed); } catch (x) {} render(); }
     else if (a === 'grafOcultar' || a === 'grafMostrar') { S.graf = a === 'grafMostrar'; try { localStorage.setItem(CHV('graf'), S.graf ? 'visivel' : 'oculto'); } catch (x) {} render(); }
     else if (a === 'limparf') { S.f = {ano: S.f.ano, qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: '', contrato: '', regiao: '', tipo: '', busca: ''}; render(); } // o ano fica
     else if (a === 'mesAbrir') { S.mesPop = !S.mesPop; S.mesPasso = 0; S.qPop = false; render(); }
@@ -2407,7 +2535,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.dataset && t.dataset.f) { S.f[t.dataset.f] = t.value; S.mesPop = S.qPop = false; render(); return; }
-    if (t.dataset && t.dataset.tend != null) { S.tend = t.value; try { localStorage.setItem(CHV('tend'), S.tend); } catch (x) {} render(); return; }
     if (t.dataset && t.dataset.a === 'soCons') { S.soComConsumo = t.checked; render(); return; }
     if (t.dataset && t.dataset.gfsel) { var gx = S.gf[t.dataset.gfsel]; if (gx) { if (t.checked) delete gx.fora[t.dataset.k]; else gx.fora[t.dataset.k] = 1; guardarGf(); render(); } return; } // g25
     if (t.dataset && t.dataset.gfn != null) { var gy = S.gf[t.dataset.gfn]; if (gy) { gy.n = Number(t.value) || 0; guardarGf(); render(); } return; }
@@ -2455,7 +2582,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     S.regs = Array.isArray(DADOS_EMB.registros) ? DADOS_EMB.registros : [];
     var es = DADOS_EMB.estado || {};
     if (es.f) { S.f = Object.assign(S.f, es.f); if (es.f.tri && !es.f.qIni) S.f.qIni = S.f.qFim = Number(es.f.tri) || 0; delete S.f.tri; }
-    ['tab', 'gmet', 'gmodo', 'tend'].forEach(function (k) { if (es[k]) S[k] = es[k]; });
+    ['tab', 'gmet'].forEach(function (k) { if (es[k]) S[k] = es[k]; });
     if (es.graf != null) S.graf = !!es.graf;
     if (!GMET.some(function (m) { return m[0] === S.gmet; })) S.gmet = 'ambos'; // g25: sem a margem
     if (es.cmp) { S.cmp.base = es.cmp.base || null; S.cmp.sel = es.cmp.sel || []; S.cmp.soMud = !!es.cmp.soMud; }

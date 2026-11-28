@@ -6,7 +6,15 @@
 >
 > **O que entregar (pedido do Hugo, 27/11/2026, desde a V08):** só o arquivo padrão limpo `EARL_Forecast_Vnn.html` e este prompt (`EARL_prompt_continuidade_Vnn.md`). Não mandar um arquivo por contrato nem o PDF do passo a passo, a não ser que ele peça. Os arquivos dos contratos continuam sendo gerados para os testes.
 >
-> **Última atualização:** 28/11/2026 — **entrega _V13: EARL Forecast e26 + Gerencial g25**:
+> **Última atualização:** 28/11/2026 — **entrega _V14: EARL Forecast e27 + Gerencial g26**:
+> - **Janela da operação ("Previsão de recursos"):** cada item PPU mostra o **valor unitário em US$** (o final: preço do contrato na data da operação, a parte em R$ pelo câmbio do mês) e o **total** (quantidade × unitário); Químicas e Casing mostram o **COGS unitário e o total em US$**. Embaixo de cada seção, a soma (valor cheio, sem os riscos).
+> - **Indicadores, abas Químicas e Casing:** tabela **consumo por mês** (produto × mês, em COGS US$ ou em quantidade) e gráfico dos **itens mais usados por mês** (os maiores + "Outros", com "⬇ Excel").
+> - **Aba "Receita e COGS":** o gráfico por mês saiu de cima da tabela e virou **"Receita por contrato e mês"** embaixo dela, como o gráfico de RES que o Hugo mandou: barras empilhadas por contrato (só receita), curvas ou tendência linear de cada contrato no eixo da direita, legenda para escolher os contratos ("Todos"/"Nenhum"), "⬇ Excel", só com as cores do Brand Style Guide da Halliburton.
+> - Entrega **só do arquivo padrão** `EARL_Forecast_V14.html` e de `EARL_prompt_continuidade_V14.md` (o Hugo pediu de novo: "pode me enviar somente um arquivo em branco"). Os 7 arquivos de contrato foram gerados só para os testes. Ver "e27" em 4-E.
+> - **Em andamento (parado):** narração do vídeo tutorial (o `gravar_tutorial.js` ainda usa a pílula "Consumo e receita", que saiu na e18).
+> - **Pendente:** a planilha do banco de químicos/casing não chegou.
+>
+> Antes, em 28/11/2026 — **entrega _V13: EARL Forecast e26 + Gerencial g25**:
 > - **Sem margem** em nenhum indicador nem no contrato (pedido do Hugo: "não precisamos dessa informação e ela está errada tecnicamente"). A aba "Receita e margem" virou "Receita e COGS".
 > - **Aba "Gráficos"** nos Indicadores: barras verticais, cada gráfico com "Mostrar" (os N maiores) e "Itens ▾" (escolher os itens só daquele gráfico, fica guardado): itens PPU de maior receita, contratos (receita e COGS), receita esperada × em risco, itens PPU perto de acabar o saldo e sondas.
 > - O gráfico "perto de acabar" precisa do saldo contratado dos itens PPU (Contratos → itens PPU, coluna "Saldo"); nos 7 contratos reais ele está em branco.
@@ -681,6 +689,24 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
   - Painel de Compras: `engenharia` 37, `invariantes` 64, `pedidos_enviados` 15, `regressao` 6, `reproduzir` ok.
   - Ajustes de expectativa nos testes antigos (mudanças pedidas): sonda "NS-32 - Norbe VIII" nos seletores, no assunto do e-mail e na matriz do Gerencial; coluna "Saldo na sonda" no e-mail; colunas novas nas exportações; versão g16.
 - **Pendências:** os textos novos ainda sem EN/ES; a tabela de câmbio não tem importação por planilha (é digitada); a "Frente" do PA ainda precisa de ajuste (a planilha fatura com outra regra).
+
+### e27 + Gerencial g26 — valores em US$ na janela da operação; consumo por mês; receita por contrato embaixo da matriz — entrega _V14 (28/11/2026)
+
+- **Pedidos do Hugo (28/11/2026, com 2 imagens e o BrandStyleGuide.pdf):** "não precisa me enviar todos os arquivos, pode me enviar somente um arquivo em branco"; "preciso ver no box da operação o valor unitário (somente o final em US$) do item PPU e o total considerando a quantidade inserida pelo usuário"; "o mesmo exercício para o COGS dos químicos e Casing"; "ver o consumo de química e casing por mês por produto: uma forma de tabela e também gráfico com os itens mais utilizados"; "passe o gráfico Receita e COGS por mês para debaixo da tabela [Receita e COGS] e faça similar ao gráfico de RES anexo, mantendo os padrões de cores do brand style, pode remover a parte de COGS, fazendo o gráfico somente com as receitas por contrato em cada mês com as curvas de tendência ... permitindo a seleção dos contratos pelas legendas".
+- **Janela da operação** (`eng_e27.js`; patch, bloco e27; CSS no fim do `eng.css`):
+  - `ResPicker` (componente do app base) ganhou as props `valor` (linha → `{u: US$ unitário ou null, tit}`), `valorLabel`, `totalLabel`, `somaLabel`; com `valor`, a classe `rp-wval` e duas colunas depois da quantidade (`.rp-val`, `.rp-val-t`) e a soma `.rp-tot` ("N linha(s) sem valor" quando falta preço/COGS).
+  - Itens PPU: `engVal27Ppu(ctObj, x, d.date)` = `engUsdLinha(1, ctPreco(ct, ref, data), data)` (o mesmo cálculo da receita da operação, `engRC`); sem data, hoje. Dica da célula: de onde veio (reajuste, US$, R$ ÷ câmbio).
+  - Químicas e Casing: `engVal27Cogs(x)` = `engCogsDe(engCogsIdx(), …).usd` (o mesmo índice do rodapé, em `engRcCache.idx`).
+  - Tela ≤ 760 px: as colunas de valor somem; a soma fica.
+- **Gerencial g26** (`gerencial.html`):
+  - Saíram `cartaoGrafico`, `desenharGrafico`, `desenharClientes`, `tendencia`, `tendRot`, `GMODOS`, `coresClientes`, `valMet` e os estados `S.gmodo`/`S.tend` (o seletor `GMET`/`seletorMet` continua na comparação de registros).
+  - Componente novo de **barras empilhadas por mês** (`cartaoEmp(D)` gera o HTML; `desenharEmp(card)` desenha; `empDesenharTodos()` no fim do `render()` e no redimensionar): `D = {id, tit, nota, meses, todas:[{k, rot, sub, v:[por mês], tot, cor?}], topN, linPadrao, un, extra, excel(), aoClicarMes}`. Estado por gráfico em `CHV('emp_<id>')`: `ocultos`, `lin` (`curvas`|`linear`|`nenhuma`), `n` (5/8/12). Legenda = botões `.emp-chip` (clique mostra/esconde; `.off`), "Todos"/"Nenhum"; passar o mouse destaca a série (os outros ficam `#D4DADD`, sem transparência); clique numa parte da barra (`.emp-seg`) = só aquela série; linhas `.emp-lin` no eixo da direita (curva monotônica `curvaMon` ou reta `regLin`); totais `.emp-tot` por cima. Paleta `EMP_PAL` (HAL RED, cinzas e vermelhos funcionais do Brand Style Guide, preto); "Outros" `#A8AFB5`.
+  - **Receita por contrato e mês** (`cartaoRecCt`, id `recct`): embaixo da matriz (`cartoesQuartos + cartaoMatriz + cartaoRecCt`), receita `x.rU` das `A.linhas` por `o.contratoId`, cor fixa por contrato (`coresCts`: ordem da receita de todos os arquivos); clique no mês fora das barras = `verMesNaTabela`; Excel com 3 abas (receita, realizada, prevista). "Ocultar gráfico" continua (`S.graf`).
+  - **Químicas e Casing** (`telaMatMes`, depois da tabela de sempre): `mats()` passou a guardar `mq`/`mu` por mês (`l.data`; quantidade e COGS × `l.f` × `fLin`); tabela `tabelaF(id + 'Mes')` com um mês por coluna e o Total (COGS: rodapé com a soma de cada mês); "Quantidade | COGS (US$)" (`S.matMed`, `CHV('matmed')`); gráfico `quimG`/`casG` (COGS US$, top N + Outros, abre "Sem linhas"); Excel com "Quantidade por mês" e "COGS US$ por mês".
+  - Cuidado: já existia uma `baixarXlsx(wb, nomeCompleto)` mais abaixo no arquivo; o componente usa essa (com `_AAAA-MM-DD.xlsx` no nome).
+- **Versões:** `EARL Forecast e27 (base v115)`, `EARL Gerencial g26`.
+- **Testes (28/11/2026):** suíte completa rodando (os resultados entram no próximo commit). Já passaram: e2e_e27 29, e2e_gerencial 69, e2e_compartilhar 27, engenharia 63, contratos 79, quimicos 36, espaco 12.
+- **Entrega V14:** só `EARL_Forecast_V14.html` (o arquivo padrão, sem operações) e este prompt.
 
 ### e26 + Gerencial g25 — sem margem; aba "Gráficos" nos Indicadores — entrega _V13 (28/11/2026)
 

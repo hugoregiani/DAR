@@ -363,7 +363,7 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   conf(v.cards.join('|') === 'Receita em US$|COGS em US$|Operações|Receita / operação (US$)' && v.op === 'US$ 543,75', 'cartões do Gerencial (Receita, COGS, Operações, Receita/operação — sem a Margem); receita por operação US$ 1.087,50 ÷ 2', v);
   conf(v.filtros.join('|') === 'Ano|Quarto (início e fim)|Mês (início e fim)|Cliente|Contrato|Região|Tipo de contrato' && v.abas === 1 && v.arqs === 0, 'filtros iguais aos do Gerencial; sem carregar arquivos', v.filtros);
   conf(v.tabs.join('|') === 'Receita e COGS|Gráficos|Comparar registros (0)|Por contrato|Itens PPU|Químicas|Casing equipment|Pessoal|Operações', 'e16: as abas do Gerencial (sem “Arquivos”; “Contratos” vira “Por contrato”; g25: “Receita e COGS” e “Gráficos”)', v.tabs);
-  conf(v.q4 === 'US$ 1.087,50' && v.nq === 4 && v.ano === 0 && v.mx && v.meses.join() === 'nov/2026' && await fg.locator('#graf .g-svg').count() === 1, 'só os 4 cartões dos quartos (sem o "Total do ano", que repetia a receita de cima), gráfico e a matriz (nov/2026)', v);
+  conf(v.q4 === 'US$ 1.087,50' && v.nq === 4 && v.ano === 0 && v.mx && v.meses.join() === 'nov/2026' && await fg.locator('.emp-card[data-emp="recct"] .emp-svg').count() === 1, 'só os 4 cartões dos quartos (sem o "Total do ano", que repetia a receita de cima), gráfico e a matriz (nov/2026)', v);
   await foto(page, 'c7_painel');
   await fg.click('.mes-box'); await fg.click('[data-mesb="10"]'); await fg.click('[data-mesb="10"]');
   v = await pn();

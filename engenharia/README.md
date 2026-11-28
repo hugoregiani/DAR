@@ -98,6 +98,32 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e27 + Gerencial g26 (28/11/2026) — valores em US$ na janela da operação; consumo por mês; receita por contrato
+
+Pedidos do Hugo: "preciso ver no box da operação o valor unitário (somente o final em US$) do item PPU e o total
+considerando a quantidade inserida pelo usuário" e "o mesmo exercício para o COGS dos químicos e Casing"; "ver o consumo
+de química e casing por mês por produto: uma tabela e um gráfico com os itens mais utilizados"; e passar o gráfico
+"Receita e COGS por mês" para baixo da tabela, "similar ao gráfico de RES" que ele mandou, nas cores do Brand Style Guide,
+"somente com as receitas por contrato em cada mês com as curvas de tendência", escolhendo os contratos pela legenda.
+- **Janela da operação, "Previsão de recursos"** (`eng_e27.js`; patch, bloco e27): o `ResPicker` ganhou `valor`
+  (linha → `{u, tit}`), `valorLabel`, `totalLabel` e `somaLabel`. Com `valor`, mostra "US$ unit." e "Total US$"
+  (quantidade × unitário, valor cheio, sem descontar riscos) depois da quantidade, e a soma da seção embaixo (`.rp-tot`,
+  com quantas linhas ficaram sem valor). Itens PPU: `engVal27Ppu` = preço do contrato na data da operação (com os
+  reajustes, `ctPreco`), em US$ (`engUsdLinha`: a parte em R$ pelo câmbio do mês; operação sem data usa hoje); a dica
+  da célula diz de onde veio. Químicas e Casing: `engVal27Cogs` = COGS em US$ do Banco de Dados (`engCogsIdx`/
+  `engCogsDe`, o mesmo do rodapé); sem COGS em US$ mostra "—". Pessoal não muda. Em tela estreita as colunas de valor
+  somem e a soma fica.
+- **Indicadores (Gerencial g26):** abas Químicas e Casing com **"consumo por mês"** (tabela produto × mês, em COGS US$
+  ou quantidade) e o gráfico **"itens mais usados por mês"** (barras empilhadas de COGS US$, os 5/8/12 maiores + "Outros",
+  "⬇ Excel" com todos os produtos em quantidade e em COGS). Aba "Receita e COGS": o gráfico por mês saiu de cima da
+  matriz e virou **"Receita por contrato e mês"** embaixo dela (barras empilhadas por contrato, só receita; "Curvas" ou
+  "Tendência linear" de cada contrato no eixo da direita; legenda clicável com "Todos"/"Nenhum"; clique na barra = só
+  aquele contrato; "⬇ Excel"). Cores só da paleta da Halliburton. Ver `gerencial/README.md` (g26).
+- Teste novo: `tests/e2e_e27.js` (valores e somas da janela da operação, conferidos com o banco; mudar a quantidade; item
+  sem COGS; tabela por mês = banco do Forecast; total = COGS da tabela de cima; top N + Outros; Excel; gráfico de receita
+  embaixo da matriz, cores da paleta, soma = cartão). Testes antigos ajustados (o gráfico antigo saiu): `e2e_gerencial`,
+  `e2e_matriz`, `e2e_registros`, `e2e_tabelas`, `e2e_compartilhar`, `e2e_contratos`, `teste_bp/e2e_bp.js`.
+
 ### e26 + Gerencial g25 (28/11/2026) — sem margem; aba "Gráficos" nos Indicadores
 
 Pedidos do Hugo: "Retire tudo o que se refere a margem de todos os indicadores ou no contrato também, não precisamos dessa

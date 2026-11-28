@@ -131,7 +131,7 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   await page.waitForSelector('[data-a="arq"]');
   await carregar(page, 'v1.json', V1);
   await page.waitForSelector('.kpis');
-  conf((await page.textContent('#ver')).includes('g25'), 'versão g25');
+  conf((await page.textContent('#ver')).includes('g26'), 'versão g26');
 
   console.log('Registrar');
   conf(await page.locator('.bar [data-a="regAbrir"]').count() === 1 && (await page.$$eval('.tab', l => l.map(b => b.textContent.trim())))[2] === 'Comparar registros (0)', 'botão "📌 Registrar" na barra do topo e aba "Comparar registros (0)"');
@@ -238,22 +238,15 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   await page.click('.cx-card [data-gmet="rec"]');
   conf(await page.locator('.cx-sel [data-gmet="rec"].on').count() === 1 && await page.locator('.g-var-box').count() === 1, 'o "Mostrar" também fica em cada gráfico e na tabela (e vale para a aba toda)');
   await page.click('.tab[data-tab="receita"]');
-  await page.waitForSelector('#graf .g-svg');
-  const legMg = await page.$$eval('#g-leg span', l => l.map(s => s.textContent));
-  conf(!legMg.some(t => /margem/i.test(t)) && (await page.$$eval('.g-card .g-mets button', l => l.map(b => b.textContent))).join('|') === 'Receita|COGS|Receita e COGS', 'aba Receita: o gráfico também sem a opção Margem', legMg);
-  await page.click('.g-card [data-gmet="cogs"]');
-  conf((await page.$$eval('#g-leg span', l => l.map(s => s.textContent))).join('|').startsWith('COGS|Tendência linear do COGS') && (await page.$$eval('#graf .g-mes', l => l.map(g => g.getAttribute('aria-label')))).every(a => /: COGS US\$/.test(a)), 'só COGS no gráfico por mês, com a tendência do COGS');
-  await page.click('.g-card [data-gmet="rec"]');
-  conf((await page.$$eval('#g-leg span', l => l.map(s => s.textContent))).join('|') === 'Receita realizada|Receita prevista|Tendência linear da receita' && !(await page.locator('#graf path[fill="#eb6834"]').count()), 'só Receita: sem as barras de COGS');
-  await page.click('[data-gmodo="cli"]');
-  const cliRec = await page.$$eval('.g-cli', l => l.map(g => g.getAttribute('aria-label')));
-  conf(cliRec.join(' | ') === 'Petrobras: receita US$ 220.000,00 | Shell: receita US$ 67.000,00', 'por cliente, só receita', cliRec);
-  await page.click('[data-gmodo="mes"]');
-  await page.click('.g-card [data-gmet="ambos"]');
-  conf((await page.$$eval('#g-leg span', l => l.map(s => s.textContent))).join('|') === 'Receita realizada|Receita prevista|COGS|Tendência linear da receita', '"Receita e COGS" volta ao gráfico de antes');
+  await page.waitForSelector('.emp-card[data-emp="recct"] .emp-svg');
+  const legRc = await page.$$eval('.emp-card[data-emp="recct"] .emp-chip', l => l.map(s => s.textContent));
+  conf(!legRc.some(t => /margem|COGS/i.test(t)) && !(await page.locator('.emp-card .g-mets').count()) && legRc.length >= 1, 'aba Receita (g26): o gráfico é só de receita, por contrato (sem COGS, sem margem e sem o seletor)', legRc);
+  await page.click('.tab[data-tab="cmp"]');
+  await page.click('.cx-sel [data-gmet="ambos"]');
   await page.reload();
   await page.waitForSelector('.kpis');
-  conf(await page.locator('.g-card [data-gmet="ambos"].on').count() === 1, 'a escolha fica guardada');
+  if (!(await page.locator('.cx-sel').count())) await page.click('.tab[data-tab="cmp"]');
+  conf(await page.locator('.cx-sel [data-gmet="ambos"].on').count() === 1, 'a escolha fica guardada');
 
   console.log('Filtros, Agora, trocar a base');
   await page.click('.tab[data-tab="cmp"]');

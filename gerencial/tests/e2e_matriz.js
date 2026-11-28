@@ -126,7 +126,7 @@ const h2txt = M => M.h2.map(h => h.t);
   await page.evaluate(() => { const m = document.getElementById('msg'); if (m) m.remove(); });
 
   console.log('Tela: a matriz no lugar da tabela, sem aba nova; 5 cartões do mesmo tamanho');
-  conf((await page.textContent('#ver')).includes('g25'), 'versão g25');
+  conf((await page.textContent('#ver')).includes('g26'), 'versão g26');
   const abas = await page.$$eval('.tab', l => l.map(b => b.textContent.trim()));
   conf(abas[0] === 'Receita e COGS' && abas[1] === 'Gráficos' && abas[2] === 'Comparar registros (0)' && abas[3] === 'Contratos' && !abas.some(a => /matriz/i.test(a)), 'sem aba separada: a matriz fica na aba "Receita e COGS" (g25: antes "Receita e margem"; depois dela, a aba "Gráficos")', abas);
   conf(await page.locator('.tab.on[data-tab="receita"] ').count() === 1 && await page.locator('.t-mx').count() === 1 && await page.locator('.t-dd').count() === 0, 'a matriz substitui a tabela "Receita e COGS"');
@@ -284,7 +284,7 @@ const h2txt = M => M.h2.map(h => h.t);
   await foto(page, 'mx2_itens');
 
   console.log('Gráfico: clicar no mês destaca o mês na matriz');
-  await page.locator('.g-mes').nth(2).click();
+  await page.locator('.emp-card[data-emp="recct"] .emp-mes .g-bg').nth(2).click({position: {x: 3, y: 6}}); // g26: o gráfico de receita por contrato (fora das barras)
   const hl = await page.evaluate(() => ({th: [...document.querySelectorAll('.t-mx th.mx-hl')].map(t => t.dataset.mes + ' ' + t.textContent.trim()), tds: document.querySelectorAll('.t-mx td.mx-hl').length}));
   conf(hl.th[0] === '2026-03 mar/2026' && hl.tds > 0, 'clique em mar/2026 no gráfico: a coluna de mar/2026 fica destacada na matriz', hl);
 

@@ -90,7 +90,7 @@ const foto0 = page => page.evaluate(() => ({
   await q.click('.q-box'); await q.click('[data-a="qTodos"]');
   conf(await q.locator('.t-cx thead tr').nth(2).locator('th:has-text("COGS")').count() > 0 && (await q.$$eval('.t-cx thead tr:nth-child(2) th', l => l.length)) > 4, 'dá para trocar o "Mostrar" e os filtros');
   await q.click('.tab[data-tab="receita"]');
-  await q.waitForSelector('#graf .g-svg');
+  await q.waitForSelector('.emp-card[data-emp="recct"] .emp-svg');
   await q.click('.qc[data-q="2"]');
   conf(await q.locator('.qc.on[data-q="2"]').count() === 1 && await q.locator('.t-mx').count() === 1, 'aba Receita: cards dos quartos, gráfico e matriz funcionam');
   await q.click('.tab[data-tab="contratos"]');
