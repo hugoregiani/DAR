@@ -145,14 +145,14 @@ async function arquivoGerencial(page, nome, arq) {
   conf(await p.locator('.tab.on[data-tab="receita"]').count() === 1 && await p.locator('.t-mx').count() === 1 && await p.locator('.qc').count() === 5, 'abre na aba Receita e COGS (cards dos quartos e matriz do ano)');
   await p.click('.tab[data-tab="contratos"]');
   const ctA = await txt(p, '.t-cts tbody tr:has-text("Contrato Teste")'), ctB = await txt(p, '.t-cts tbody tr:has-text("PBR Land")');
-  conf(/Eng A .* 2 2 real\. · 0 prev\. US\$ 1\.440,00 .* R\$ 7\.700,00 US\$ 0,00 3,6%/.test(ctA) && /Eng B .* 1 1 real\. · 0 prev\. US\$ 100,00 .* R\$ 500,00/.test(ctB) && !/US\$ 1\.440,00$|margem/i.test(ctA), 'receita por contrato (US$, R$, COGS — sem a margem), com o engenheiro', [ctA, ctB]);
+  conf(/Eng A .* 2 2 real\. · 0 prev\. US\$ 1\.440,00 .* R\$ 7\.700,00 US\$ 1\.467,20 3,6%/.test(ctA) && /Eng B .* 1 1 real\. · 0 prev\. US\$ 100,00 .* R\$ 500,00/.test(ctB) && !/US\$ 1\.440,00$|margem/i.test(ctA), 'receita por contrato (US$, R$, COGS — sem a margem; e28: COGS do HALAD-344 do banco de químicas, 280 × US$ 5,24), com o engenheiro', [ctA, ctB]);
   await p.click('.tab[data-tab="fontes"]');
   const fon = await txt(p, '.t-fontes tbody');
   conf(/A1\.json .*substituído por arquivo mais novo/.test(fon) && /A2\.json .*em uso/.test(fon) && /B\.json .*em uso/.test(fon), 'o arquivo mais novo de cada contrato vale; o antigo aparece como substituído', fon);
   await p.click('.tab[data-tab="ppu"]');
   conf(/Contrato Teste Macaé 1\.1 Taxa de cimentação dia 100 3 97/.test(await txt(p, '.t-ppu tbody')), 'itens PPU: contratado 100, consumido 3, saldo 97');
   await p.click('.tab[data-tab="quim"]');
-  conf(/HALAD-344.* — 300 280 0 US\$ 0,00 Contrato Teste Macaé/.test(await txt(p, '.t-quim tbody')), 'químicas: planejado 300 × lançado 280', await txt(p, '.t-quim tbody'));
+  conf(/100003670 HALAD-344 LB US\$ 5,24 300 280 0 US\$ 1\.467,20 Contrato Teste Macaé/.test(await txt(p, '.t-quim tbody')), 'químicas: planejado 300 × lançado 280 (e28: o HALAD-344 vem do banco de químicas do app, com o COGS)', await txt(p, '.t-quim tbody'));
   await p.click('.tab[data-tab="cas"]');
   conf(await p.locator('.t-cas tbody tr').count() === 1 && / — 2 2 0 US\$ 0,00 /.test(await txt(p, '.t-cas tbody')), 'casing equipment: planejado 2 × lançado 2', await txt(p, '.t-cas tbody'));
   await p.click('.tab[data-tab="pes"]');
@@ -167,7 +167,7 @@ async function arquivoGerencial(page, nome, arq) {
   const mxCab = await p.$$eval('.t-mx thead th', l => l.map(t => t.textContent).join('|'));
   conf(mxCab === 'Cliente › Contrato › Sonda › Poço › Operação › Item PPU|Q4/2026|Total|nov/2026|Total Q4/2026|Receita|COGS|Receita|COGS|Receita|COGS', 'matriz: Q4/2026 › nov/2026 › Receita | COGS, total do quarto e total', mxCab);
   let mx = await mxLinhas();
-  conf(mx.length === 3 && /^mx-g mx-n0 \| ▾Petrobras 3 op\. 1\.540,00 0,00 1\.540,00 0,00 1\.540,00 0,00$/.test(mx[0]) && /^mx-g mx-n1 \| ▸Contrato Teste Macaé 2 op\. 1\.440,00 0,00 /.test(mx[1]) && /^mx-g mx-n1 \| ▸PBR Land 1 op\. 100,00 0,00 /.test(mx[2]) && !mx.some(l => /R\$/.test(l)), 'cliente aberto nos contratos: Petrobras US$ 1.540 = Contrato Teste Macaé 1.440 + PBR Land 100 (só US$)', mx);
+  conf(mx.length === 3 && /^mx-g mx-n0 \| ▾Petrobras 3 op\. 1\.540,00 1\.467,20 1\.540,00 1\.467,20 1\.540,00 1\.467,20$/.test(mx[0]) && /^mx-g mx-n1 \| ▸Contrato Teste Macaé 2 op\. 1\.440,00 1\.467,20 /.test(mx[1]) && /^mx-g mx-n1 \| ▸PBR Land 1 op\. 100,00 0,00 /.test(mx[2]) && !mx.some(l => /R\$/.test(l)), 'cliente aberto nos contratos: Petrobras US$ 1.540 = Contrato Teste Macaé 1.440 + PBR Land 100 (só US$)', mx);
   await p.click('[data-mxmostrar="4"]');
   mx = await mxLinhas();
   conf(mx.filter(l => l.startsWith('mx-op')).length === 3 && mx.filter(l => l.startsWith('mx-op')).every(l => /^mx-op \| ▸\d{2}\/11\/2026 · /.test(l)) && /mx-g mx-n2 \| ▾NS-32 - Norbe VIII/.test(mx.join('\n')), '“Mostrar até: Operação” mostra as 3 operações (por data), debaixo de sonda e poço', mx);

@@ -708,7 +708,13 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
 - **eng_e17.js:** botão "✓ Continuar a conclusão" (`.eng-concluir-rasc`); `ENG_PILULAS` com "Canceladas"; `engPilEscopo` com as canceladas; `duplicarPoco` sem `concRasc`/`cancelada`; `engRC` = null na cancelada.
 - **Gerencial g27:** `GF_ORDEM = ['ppu', 'ct', 'risco', 'sonda', 'acab']`; `cardsGf` dentro de `.gf-grade` (2 colunas; `.gf-largo` no acab); `desenharBarrasH` no lugar de `desenharBarrasV` (com `barraH`).
 - **Versões:** `EARL Forecast e28 (base v115)`, `EARL Gerencial g27`.
-- **Testes (30/11/2026):** __RESULTADOS__
+- **Testes (30/11/2026):** todos sem falha (32 rodadas).
+  - Engenharia: engenharia 63, contratos 80, quimicos 36, espaco 12, inventario 54, painel 23, e10 37, e12 50, e13 18, e15 27, e16 30, e17 42, e18 15, e19 57, e22 37, e23 54, e25 23, e26 31, e27 29, **e28 42** (novo).
+  - Gerencial (g27): gerencial 69, matriz 59, registros 64, tabelas 59, compartilhar 27. BP: 58.
+  - Na 1ª rodada falharam: `e2e_gerencial` (3: o HALAD-344 escolhido agora é o do banco de químicas, com COGS US$ 5,24/LB — antes vinha de outra lista, sem COGS) e a versão (g26 → g27) em `e2e_matriz`, `e2e_registros` e `e2e_tabelas`; ajustados, passaram.
+  - Testes antigos ajustados: `e2e_contratos` (química pela busca, só do banco de químicas; HALAD-344 a US$ 10 para manter as contas), `e2e_quimicos` e `e2e_engenharia` (busca pelo SAP), `e2e_e26` (barras horizontais, ordem dos gráficos), `e2e_gerencial` (COGS do HALAD-344). O botão ficou "⊘ Marcar como cancelada" (com "Cancelar operação", os testes — e as pessoas — confundiam com o "Cancelar" que fecha a janela).
+  - Contratos reais (`$S/ctr/out22`, `--compat` dos V14 de `$S/ctr/out21`): 142; `e2e_atualizacao` V14→V15 42; `e2e_importar` PA→BDII 9, BP→DC 9. `e2e_seguranca`: 85.
+  - ClamAV: 0 vírus no arquivo entregue, no Gerencial, nos 7 de contrato e nas 3 cópias compartilhadas (12 arquivos).
 - **Entrega V15:** só `EARL_Forecast_V15.html` e este prompt.
 
 ### e27 + Gerencial g26 — valores em US$ na janela da operação; consumo por mês; receita por contrato embaixo da matriz — entrega _V14 (28/11/2026)
