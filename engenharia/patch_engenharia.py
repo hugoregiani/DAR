@@ -105,7 +105,7 @@ assert i > 0
 s = s[:i] + css + s[i:]
 
 # ---------------------------------------------------------------- app (código compilado)
-rep("var EARL_VERSION = 'EARL v115';", "var EARL_VERSION = 'EARL Forecast e27 (base v115)';")
+rep("var EARL_VERSION = 'EARL v115';", "var EARL_VERSION = 'EARL Forecast e28 (base v115)';")
 rep("var HO_ST = {\n  pendente: {", "var HO_ST = {\n  email: {\n    label: 'Enviado por e-mail',\n    c: '#304220',\n    bg: '#F1F5EC',\n    brd: '#D9E4CC'\n  },\n  pendente: {")
 # quem gera o e-mail assina os registros (sem login)
 rep("  var currentUser = () => authUser && authUser.email || sbUser || '';",
@@ -644,7 +644,7 @@ rep("      if (d.people && d.people.length > 0) return migrateDB(d);", "      if
 rep("  return migrateDB(JSON.parse(JSON.stringify(SEED_DB)));", "  return engQuimMig(migrateDB(JSON.parse(JSON.stringify(SEED_DB))));")
 
 # Código novo (antes de renderHandover) e janelas novas na árvore
-novo = open(os.path.join(AQUI, 'eng_app.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_contratos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_quimicos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_inventario.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_cambio.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_logo.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e17.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e19.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e22.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e23.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e25.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e27.js'), encoding='utf-8').read()
+novo = open(os.path.join(AQUI, 'eng_app.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_contratos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_quimicos.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_inventario.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_cambio.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_logo.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e17.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e19.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e22.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e23.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e25.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e27.js'), encoding='utf-8').read() + '\n' + open(os.path.join(AQUI, 'eng_e28.js'), encoding='utf-8').read()
 rep("  var renderHandover = () => {\n", novo.rstrip('\n') + "\n  var renderHandover = () => {\n")
 rep("renderRigForm(), renderConfirmBox(),", "renderEngSondas(), renderEngContratos(), renderEngQuim(), renderEngCasDb(), renderEngEspaco(), renderEngCons(), renderEngImpDados(), renderEngGer(), renderEngInvEd(), renderEngExp(), renderEngCambio(), renderEngLogo(), renderRigForm(), renderConfirmBox(),")
 # sonda salva com data de alteração (para o "juntar" da importação ficar com a mais recente)
@@ -813,9 +813,11 @@ rep("""  var [planF, setPlanF] = useState({
     var conc = !!(j && (j.concluida || j.ppuCons));
     var linhas = ['ppuNeeds', 'chems', 'casingNeeds', 'peopleNeeds', 'equipNeeds'].reduce((a, kk) => a.concat(Array.isArray(j[kk]) ? j[kk] : []), []);
     var rr = Math.max(0, Math.min(100, Number(j.riscoRec) || 0));
-    if (k === 'prev') return !conc;
-    if (k === 'conc') return conc;
-    if (k === 'atras') return !conc && String(pjEnd(j) || j.date || '') < todayStr();
+    var canc = j.status === PJ_STATUS.CANC; // e28: operação cancelada
+    if (k === 'canc') return canc;
+    if (k === 'prev') return !conc && !canc;
+    if (k === 'conc') return conc && !canc;
+    if (k === 'atras') return !conc && !canc && String(pjEnd(j) || j.date || '') < todayStr();
     if (k === 'cont') return !!j.contingencia || linhas.some(n => n && n.cont);
     if (k === 'risco') return rr > 0 || linhas.some(n => n && n.cont && n.chance != null && n.chance !== '' && Number(n.chance) < 100);
     if (k === 'fora') return rr >= 100;
@@ -823,7 +825,7 @@ rep("""  var [planF, setPlanF] = useState({
     if (k === 'hoN') return !(j.handoverId || j.hoEmailEm);
     return true;
   };
-  var engPilFiltra = (j, sel) => [['prev', 'conc', 'atras'], ['cont', 'risco', 'fora'], ['hoS', 'hoN']].every(g => {
+  var engPilFiltra = (j, sel) => [['prev', 'conc', 'atras', 'canc'], ['cont', 'risco', 'fora'], ['hoS', 'hoN']].every(g => {
     var s = g.filter(k => sel.includes(k));
     return !s.length || s.some(k => engPilOk(j, k));
   });""")
@@ -1273,6 +1275,171 @@ rep("""      items: casItems,
       totalLabel: 'COGS total US$',
       somaLabel: 'COGS do casing (valor cheio)'
     }, opsCas)), React.createElement(ResPicker, _extends({""")
+
+# e28 (Hugo, 30/11/2026): título da operação, operação cancelada (sombra no Gantt/calendário/lista, janela travada),
+# botões da janela (Divergências, Cancelar/Reativar), químicas do banco de dados do app. Código em eng_e28.js.
+# 1. "Título da operação": 1ª linha da seção 1 (linha inteira), guardado em titulo
+rep(r"""    }, "1"), "Identifica\xE7\xE3o"), !tplMode && React.createElement("div", {
+      className: "g3"
+    }, React.createElement("div", {
+      className: "fld"
+    }, React.createElement("label", {
+      className: "lbl"
+    }, 'Sonda (opcional)'),""", r"""    }, "1"), "Identifica\xE7\xE3o"), !tplMode && React.createElement("div", {
+      className: "fld eng-titulo-fld"
+    }, React.createElement("label", {
+      className: "lbl"
+    }, "T\xEDtulo da opera\xE7\xE3o"), React.createElement("input", {
+      className: "ipt eng-titulo",
+      maxLength: 120,
+      value: d.titulo || '',
+      onChange: e => set('titulo', e.target.value),
+      placeholder: "Nome livre da opera\xE7\xE3o — \xE9 o que aparece no Gantt, no calend\xE1rio e na lista (ex.: Abandono do 7-ABL-40 — 2\xAA fase)"
+    })), !tplMode && React.createElement("div", {
+      className: "g3"
+    }, React.createElement("div", {
+      className: "fld"
+    }, React.createElement("label", {
+      className: "lbl"
+    }, 'Sonda (opcional)'),""")
+rep("""      wbs: String(draft.wbs || '').trim(),
+      anchor: draft.anchor === 'fixed' ? 'fixed' : 'chain',""", """      wbs: String(draft.wbs || '').trim(),
+      titulo: String(draft.titulo || '').trim(),
+      anchor: draft.anchor === 'fixed' ? 'fixed' : 'chain',""")
+# topo da janela: o título
+rep("""    }, tplMode ? d.__tpl.name || 'Configuração reutilizável' : React.createElement(React.Fragment, null, d.well || 'Poço a definir', ' · ', d.tipoOp))),""",
+    """    }, tplMode ? d.__tpl.name || 'Configuração reutilizável' : React.createElement(React.Fragment, null, engTitOp(d) ? engTitOp(d) + ' · ' : '', d.well || 'Poço a definir', ' · ', d.tipoOp))),""")
+# duplicar a operação: não leva conclusão, rascunho nem cancelamento
+rep("""      id: '',
+      well: '',
+      status: PJ_STATUS.PLAN,
+      mobId: null,""", """      id: '',
+      well: '',
+      status: PJ_STATUS.PLAN,
+      ppuCons: undefined,
+      concluida: undefined,
+      concRasc: undefined,
+      cancelada: undefined,
+      mobId: null,""")
+# 2. cancelada: janela travada (fieldset desabilitado) e faixa no topo
+rep("""    var travado = !tplMode && (fase === 'assumida' || fase === 'finalizada' || comLifecycle);""",
+    """    var travado = !tplMode && (fase === 'assumida' || fase === 'finalizada' || comLifecycle || !!d.id && engCancelada(d)); // e28: cancelada""")
+rep("""      var st = d.status || PJ_STATUS.PLAN;
+      if (st === PJ_STATUS.PLAN && !mob) return null;""", """      var st = d.status || PJ_STATUS.PLAN;
+      if ((st === PJ_STATUS.PLAN || st === PJ_STATUS.CANC) && !mob) return null; // e28: a cancelada tem a faixa própria""")
+rep("""      className: "eng-mb"
+    }, hoEmailBanner(hoAtual), engConsBanner(d), """, """      className: "eng-mb"
+    }, hoEmailBanner(hoAtual), engConsBanner(d), engE28Banner(d), React.createElement("fieldset", {
+      className: "eng-mb-fs",
+      disabled: !tplMode && !!d.id && engCancelada(d)
+    }, """)
+rep(r"""    }, "\u25A4 Opera\xE7\xE3o completa"))), !tplMode && engResumoOp(d), React.createElement("div", {
+      className: "eng-mf"
+    }""", r"""    }, "\u25A4 Opera\xE7\xE3o completa")))), !tplMode && !engCancelada(d) && engResumoOp(d), React.createElement("div", {
+      className: "eng-mf"
+    }""")
+rep("""    }, "\\u03A3 Consumo PPU"), !tplMode && d.id && engConcBotoes(d, travado, savePlanned),""", """    }, "\\u03A3 Consumo PPU"), !tplMode && d.id && engE28Botoes(d, travado, savePlanned),""")
+rep("""    }, "Duplicar"), !tplMode && d.id && React.createElement("button", {
+      className: "btn-o",
+      title: "Tudo o que aconteceu com esta opera\\xE7\\xE3o",
+      onClick: () => setLogView(d.id)
+    }, "\\u2630 Log"), !tplMode && d.id && React.createElement("button", {
+      className: "btn-o ec-btn-cons",""", """    }, "Duplicar"), !tplMode && d.id && React.createElement("button", {
+      className: "btn-o",
+      title: "Tudo o que aconteceu com esta opera\\xE7\\xE3o",
+      onClick: () => setLogView(d.id)
+    }, "\\u2630 Log"), !tplMode && d.id && !engCancelada(d) && React.createElement("button", {
+      className: "btn-o ec-btn-cons",""")
+rep("  var pjTravadaEng = useCallback(j => !!j && ['coordenacao', 'mobilizacao', 'liberada', 'assumida', 'finalizada'].includes(pjFase(j)), [pjFase]);",
+    "  var pjTravadaEng = useCallback(j => !!j && (j.status === PJ_STATUS.CANC || ['coordenacao', 'mobilizacao', 'liberada', 'assumida', 'finalizada'].includes(pjFase(j))), [pjFase]); // e28: a cancelada também não se arrasta")
+# 3. Gantt, calendário, lista e janela do dia: as canceladas aparecem (apagadas, como sombra) e o nome é o título
+rep("""  var renderPlanGantt = () => {
+    var jobs = planFiltered.filter(j => j.status !== PJ_STATUS.CANC);""", """  var renderPlanGantt = () => {
+    var jobs = planFiltered.slice(); // e28: as canceladas aparecem apagadas (eng-canc)""")
+rep("""        className: 'gp' + (arr ? ' gp-arr' : ''),
+        title: `${j.tipoOp} · ${j.well || '—'} · ${fmtD(j.date)}""", """        className: 'gp' + (arr ? ' gp-arr' : '') + (engCancelada(j) ? ' eng-canc' : ''),
+        title: `${engCancelada(j) ? 'CANCELADA · ' : ''}${engTitOp(j) ? engTitOp(j) + ' · ' : ''}${j.tipoOp} · ${j.well || '—'} · ${fmtD(j.date)}""")
+rep("""          className: 'gp' + (arr ? ' gp-arr' : ''),
+          title: `${j.well || '—'} · ${j.tipoOp} · ${fmtD(j.date)} → ${fmtD(pjEnd(j))}""", """          className: 'gp' + (arr ? ' gp-arr' : '') + (engCancelada(j) ? ' eng-canc' : ''),
+          title: `${engCancelada(j) ? 'CANCELADA · ' : ''}${engTitOp(j) ? engTitOp(j) + ' · ' : ''}${j.well || '—'} · ${j.tipoOp} · ${fmtD(j.date)} → ${fmtD(pjEnd(j))}""")
+rep("""      }, arr ? arrLbl(bs, be) : (j.well || j.tipoOp) + (j.contingencia ? ` · risco ${j.riscoRec || 0}%` : '')),""",
+    """      }, arr ? arrLbl(bs, be) : engNomeOp(j) + (j.contingencia ? ` · risco ${j.riscoRec || 0}%` : '')),""")
+rep("""        }, arr ? arrLbl(bs2, be2) : (j.well || j.tipoOp) + (j.contingencia ? ` · risco ${j.riscoRec || 0}%` : '')),""",
+    """        }, arr ? arrLbl(bs2, be2) : engNomeOp(j) + (j.contingencia ? ` · risco ${j.riscoRec || 0}%` : '')),""")
+rep("""      }, j.well || '—', " \\xB7 ", tipoTxt(j)), engRcLinha(j)) : React.createElement(React.Fragment, null, React.createElement("div", {""",
+    """      }, engTitOp(j) ? engTitOp(j) + ' · ' : '', j.well || '—', " \\xB7 ", tipoTxt(j)), engRcLinha(j)) : React.createElement(React.Fragment, null, React.createElement("div", {""")
+rep("""      }, tipoTxt(j)), React.createElement("div", {
+        style: {
+          fontSize: 10,
+          color: 'var(--ink-3)',
+          fontFamily: 'var(--fm)'
+        }
+      }, j.well || '—'), engRcLinha(j))),""", """      }, engTitOp(j) || tipoTxt(j)), React.createElement("div", {
+        style: {
+          fontSize: 10,
+          color: 'var(--ink-3)',
+          fontFamily: 'var(--fm)'
+        }
+      }, engTitOp(j) ? (j.well || '—') + ' · ' + tipoTxt(j) : j.well || '—'), engRcLinha(j))),""")
+rep("""    planFiltered.filter(j => j.status !== PJ_STATUS.CANC).forEach(j => {
+      pjDays(j).forEach(d => {
+        if (dMonthKey(d) === planMonth) {""", """    planFiltered.forEach(j => { // e28: as canceladas aparecem apagadas
+      pjDays(j).forEach(d => {
+        if (dMonthKey(d) === planMonth) {""")
+rep("""        onClick: () => setPlanDraft({
+          ...j
+        }),
+        title: `${j.tipoOp} · ${j.well || '—'}` + (mj ? ' — ▤ abre a operação completa' : '') + engRcTit(j),""", """        onClick: () => setPlanDraft({
+          ...j
+        }),
+        className: engCancelada(j) ? 'eng-canc eng-cal-op' : 'eng-cal-op',
+        title: (engCancelada(j) ? 'CANCELADA · ' : '') + (engTitOp(j) ? engTitOp(j) + ' · ' : '') + `${j.tipoOp} · ${j.well || '—'}` + (mj ? ' — ▤ abre a operação completa' : '') + engRcTit(j),""")
+rep("""      }, (rigById[j.rigId] || {}).name || '', " \\xB7 ", j.well || j.tipoOp, engCalTipo(j), engRcCal(j)),""",
+    """      }, (rigById[j.rigId] || {}).name || '', " \\xB7 ", engNomeOp(j), engCalTipo(j), engRcCal(j)),""")
+rep("""    var list = planFiltered.filter(j => j.status !== PJ_STATUS.CANC && (listaTodas || j.date >= dAdd(hoje, -3) && j.date <= lim));""",
+    """    var list = planFiltered.filter(j => listaTodas || j.date >= dAdd(hoje, -3) && j.date <= lim); // e28: as canceladas aparecem apagadas""")
+rep("""      return React.createElement("tr", {
+        key: j.id
+      }, React.createElement("td", {
+        style: {
+          whiteSpace: 'nowrap'
+        }
+      }, React.createElement("input", {
+        type: "date",""", """      return React.createElement("tr", {
+        key: j.id,
+        className: engCancelada(j) ? 'eng-canc' : undefined
+      }, React.createElement("td", {
+        style: {
+          whiteSpace: 'nowrap'
+        }
+      }, React.createElement("input", {
+        type: "date",""")
+rep("""      }, j.well || '—'), React.createElement("td", null, j.tipoOp, j.casing ? ` (${j.casing})` : ''), React.createElement("td", null, j.durationDays || durOfTipo(j.tipoOp), "d"),""",
+    """      }, j.well || '—'), React.createElement("td", null, engTitOp(j) && React.createElement("b", {
+        className: "eng-tit-l"
+      }, engTitOp(j)), j.tipoOp, j.casing ? ` (${j.casing})` : ''), React.createElement("td", null, j.durationDays || durOfTipo(j.tipoOp), "d"),""")
+# 4. químicas para escolher na janela da operação: o banco de químicas do app (Banco de Dados → Químicas)
+rep("""    var chemItems = chemCatalog.map(c => ({""", """    var chemItems = engCatQuim().map(c => ({""")
+rep("""      disabled: travado,
+      hint: "Cat\\xE1logo do Banco de Dados \\u2192 Qu\\xEDmicas",""", """      disabled: travado,
+      hint: "Banco de Dados \\u2192 Qu\\xEDmicas (busque pelo SAP ou pelo nome)",""")
+# as outras listas de químicas (demanda adicional, handover…) também saem do banco de químicas do app
+rep("""    if (cat === 'quimico') return chemCatalog;""", """    if (cat === 'quimico') return engCatQuim(); // e28: o banco de químicas do app""")
+rep("renderEngConc(), renderEngDup(), renderEngExpSel(),", "renderEngConc(), renderEngDup(), renderEngDiv(), renderEngExpSel(),")
+# lista: a cancelada não tem "Σ Consumo"
+rep("""      }, "Duplicar"), React.createElement("button", {
+        className: "btn-o ec-btn-cons",
+        style: {
+          fontSize: 10
+        },""", """      }, "Duplicar"), !engCancelada(j) && React.createElement("button", {
+        className: "btn-o ec-btn-cons",
+        style: {
+          fontSize: 10
+        },""")
+# legenda do Gantt: a cancelada (sombra)
+rep(r"""    }), "Data prevista originalmente"), React.createElement("span", null, React.createElement("i", {""", r"""    }), "Data prevista originalmente"), React.createElement("span", null, React.createElement("i", {
+      className: "eng-lgd-canc"
+    }), "Cancelada"), React.createElement("span", null, React.createElement("i", {""")
 
 # e12: filtro e ordem em todas as tabelas (script avulso, fora do React), no fim do <body>
 tf = open(os.path.join(AQUI, 'eng_tabelas.js'), encoding='utf-8').read()

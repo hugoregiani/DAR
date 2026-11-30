@@ -301,18 +301,29 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.waitForTimeout(200);
   conf(await page.evaluate(() => JSON.parse(localStorage.getItem('hal_cmt_db_v1')).cogsItens.length) === 2, 'COGS salvo');
   await page.click('.ec-modal .modal-close');
+  // e28: a química do consumo sai do banco de químicas do app; para o teste, o HALAD-344 (100003670) a US$ 10,00
+  await page.evaluate(() => { const d = loadDB(); d.quimicos.find(q => String(q.sap) === '100003670').usd = 10; saveDB(d); });
+  await page.reload();
+  await page.waitForSelector('.eng-tools', {timeout: 60000});
   if (await page.locator('.eng2-ctbar').count()) await page.click('.eng2-ctbar-sw');
   await page.click('.eng2-card:has-text("Contrato Teste")');
   await page.click('.db-tab:has-text("Lista")');
   await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Σ Consumo")');
   await page.waitForSelector('.ec-cons-modal');
-  await page.selectOption('.ec-add-quim', '101249407');
+  // e28: a química se acrescenta buscando pelo SAP ou pelo nome, só entre as do banco de químicas do app (o 101249407
+  // da planilha de custos não está nele); o COGS do banco de químicas vale sobre o da planilha de custos
+  await page.fill('.ec-busca-quim', '101249407');
+  conf(!(await page.locator('.ec-busca-w-quim .ec-busca-it').count()), 'e28: produto fora do banco de químicas não aparece na busca');
+  await page.fill('.ec-busca-quim', '100003670');
+  await page.press('.ec-busca-quim', 'Enter');
   await page.fill('.ec-q-quim', '5');
-  conf(/US\$ 50,00/.test(await txt(page, '.ec-mat-quim tbody')) && await txt(page, '.ec-res-cogs') === 'US$ 50,00' && !(await page.locator('.ec-res-margem').count()) && !/margem/i.test(await txt(page, '.ec-resumo')), 'consumo: COGS da química (5 × US$ 10); sem a margem (e26)', [await txt(page, '.ec-res-cogs'), await txt(page, '.ec-resumo')]);
+  const u344 = await page.evaluate(() => loadDB().quimicos.find(q => String(q.sap) === '100003670').usd);
+  const e344 = 'US$ ' + (5 * u344).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  conf(new RegExp(e344.replace(/[$.]/g, '\\$&')).test(await txt(page, '.ec-mat-quim tbody')) && await txt(page, '.ec-res-cogs') === e344 && !(await page.locator('.ec-res-margem').count()) && !/margem/i.test(await txt(page, '.ec-resumo')), 'consumo: COGS da química (5 × US$ 10); sem a margem (e26)', [await txt(page, '.ec-res-cogs'), await txt(page, '.ec-resumo')]);
   await page.click('.ec-cons-ok');
   await page.waitForTimeout(300);
   await page.evaluate(() => window.engPlanView('rec'));
-  conf(await txt(page, '.ec-kpi-cogs b') === 'US$ 50,00' && !(await page.locator('.ec-kpi-margem').count()), 'aba de receita: COGS; sem o cartão de margem (e26)', [await txt(page, '.ec-kpi-cogs b')]);
+  conf(await txt(page, '.ec-kpi-cogs b') === e344 && !(await page.locator('.ec-kpi-margem').count()), 'aba de receita: COGS; sem o cartão de margem (e26)', [await txt(page, '.ec-kpi-cogs b')]);
   const risco = async v => {
     await page.click('.db-tab:has-text("Lista")');
     await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');

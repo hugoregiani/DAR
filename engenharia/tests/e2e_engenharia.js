@@ -76,7 +76,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await fld(page, 'Nº VIDA').locator('input').fill('123456');
   await escolher(page, 'Itens PPU', '', [1, 3]);
   await escolher(page, 'Químicas', 'HALAD-344', [300]);
-  await escolher(page, 'Químicas', 'Classe G', [600]);
+  await escolher(page, 'Químicas', '100003685', [600]); // e28: as químicas vêm do banco de dados do app (busca pelo SAP ou nome)
   await escolher(page, 'Casing', '', [2]);
   await escolher(page, 'Pessoal', '', [1, 2]);
   await escolher(page, 'Equipamentos', '', [1]);
@@ -128,7 +128,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   tem(/460123456/, 'corpo: SO');
   tem(/H123456/, 'corpo: VIDA');
   tem(/HALAD-344/, 'corpo: química HALAD-344');
-  tem(/Classe G/i, 'corpo: cimento classe G');
+  tem(/Class(e)? G/i, 'corpo: cimento classe G');
   tem(/Casing equipment \(1\)/, 'corpo: casing');
   tem(/Equipamentos \(1\)/, 'corpo: equipamentos');
   tem(/Pessoal — embarques \(3\)/, 'corpo: 3 embarques (1 + 2)');

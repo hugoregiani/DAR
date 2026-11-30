@@ -98,7 +98,7 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   await f.selectOption('[data-f="ano"]', '2026').catch(() => {});
   await f.click('[data-tab="graficos"]'); await p.waitForTimeout(600);
   const tits = await f.$$eval('.gf-card h2', l => l.map(x => x.textContent));
-  conf(tits.length === 5 && /Itens PPU com maior receita/.test(tits[0]) && /Contratos — receita e COGS/.test(tits[1]) && /receita esperada e receita em risco/.test(tits[2]) && /perto de acabar/.test(tits[3]) && /Sondas/.test(tits[4]), '5 gráficos: itens PPU de maior receita, contratos (receita e COGS), receita esperada × em risco, PPU perto de acabar, sondas', tits);
+  conf(tits.length === 5 && /Itens PPU com maior receita/.test(tits[0]) && /Contratos — receita e COGS/.test(tits[1]) && /receita esperada e receita em risco/.test(tits[2]) && /Sondas/.test(tits[3]) && /perto de acabar/.test(tits[4]), '5 gráficos: itens PPU de maior receita, contratos (receita e COGS), receita esperada × em risco, sondas e (g27: embaixo, na largura toda) PPU perto de acabar', tits);
   const kpiRec = valor(await f.textContent('.k-rec-usd b'));
   // itens PPU: todos → a soma é a receita do cartão
   await f.selectOption('[data-gfn="ppu"]', '0'); await p.waitForTimeout(400);
@@ -110,9 +110,9 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   await f.selectOption('[data-gfn="ppu"]', '10'); await p.waitForTimeout(400);
   bp = await barras(f, 'ppu');
   conf(bp.length === 10 && /Mostrando os 10 maiores/.test(await f.innerText('[data-gfcard="ppu"] .nota')), '“Mostrar: 10 maiores” → 10 barras');
-  // vertical: todas as barras com a mesma largura, alturas diferentes, e a base na mesma linha
-  const svgOk = await f.$eval('[data-gfcard="ppu"] svg', s => { const r = [...s.querySelectorAll('.gf-b')].map(g => { const ps = [...g.querySelectorAll('path')].map(x => x.getBBox()); return {w: ps[0].width, base: Math.max(...ps.map(b => b.y + b.height)), h: ps.reduce((a, b) => a + b.height, 0)}; }); return r.length > 1 && r.every(b => Math.abs(b.w - r[0].w) < 0.5 && Math.abs(b.base - r[0].base) < 1) && new Set(r.map(b => Math.round(b.h))).size > 1; });
-  conf(svgOk, 'barras na vertical');
+  // g27: horizontal — todas as barras com a mesma altura, larguras diferentes, começando no mesmo ponto
+  const svgOk = await f.$eval('[data-gfcard="ppu"] svg', s => { const r = [...s.querySelectorAll('.gf-b')].map(g => { const ps = [...g.querySelectorAll('path')].map(x => x.getBBox()); return {h: ps[0].height, x0: Math.min(...ps.map(b => b.x)), w: ps.reduce((a, b) => a + b.width, 0)}; }); return r.length > 1 && r.every(b => Math.abs(b.h - r[0].h) < 0.5 && Math.abs(b.x0 - r[0].x0) < 0.5) && r.some(b => Math.abs(b.w - r[0].w) > 1); });
+  conf(svgOk, 'barras na horizontal (g27)');
   // escolher os itens: tirar o maior
   const prim = bp[0].k;
   await f.click('[data-gfcard="ppu"] .gf-sel-b');

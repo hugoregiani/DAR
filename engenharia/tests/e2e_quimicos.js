@@ -80,7 +80,8 @@ const valorDe = (page, sap) => linha(page, sap).locator('input.ec-q-usd').inputV
     await page.waitForSelector('.ec-cons-modal');
   };
   await abrirCons();
-  await page.selectOption('.ec-add-quim', '100003685');
+  await page.fill('.ec-busca-quim', '100003685'); // e28: busca pelo SAP ou pelo nome
+  await page.press('.ec-busca-quim', 'Enter');
   await page.fill('.ec-q-quim', '10');
   conf(await txt(page, '.ec-res-cogs') === 'US$ 77,70', 'consumo: 10 sk de Cimento Classe G × US$ 7,77 = US$ 77,70', await txt(page, '.ec-res-cogs'));
   await page.click('.ec-cons-ok');

@@ -6,7 +6,16 @@
 >
 > **O que entregar (pedido do Hugo, 27/11/2026, desde a V08):** só o arquivo padrão limpo `EARL_Forecast_Vnn.html` e este prompt (`EARL_prompt_continuidade_Vnn.md`). Não mandar um arquivo por contrato nem o PDF do passo a passo, a não ser que ele peça. Os arquivos dos contratos continuam sendo gerados para os testes.
 >
-> **Última atualização:** 28/11/2026 — **entrega _V14: EARL Forecast e27 + Gerencial g26**:
+> **Última atualização:** 30/11/2026 — **entrega _V15: EARL Forecast e28 + Gerencial g27**:
+> - **Janela da operação:** campo **"Título da operação"** (1ª linha da seção 1), que vira o nome da operação no Gantt, no calendário e na lista; botão **"⊘ Marcar como cancelada"** (trava a janela; a operação aparece apagada, como uma sombra, no Gantt, no calendário e na lista; sai da receita; "↺ Reativar operação" desfaz); botão **"⚖ Divergências"** na operação concluída (previsto × consumido, com as diferenças em quantidade, % e US$ e os comentários).
+> - **Concluir operação:** cabeçalho com os dados da operação (tipo, revestimento, poço, sonda, data, contrato…); química e casing acrescentados **buscando pelo SAP ou pelo nome**, só entre os do **Banco de Dados do app**; **total do COGS** de cada seção; campo de **comentários**; **"💾 Salvar e concluir depois"** (o botão vira "✓ Continuar a conclusão").
+> - As químicas para escolher na janela da operação também passaram a ser as do Banco de Dados do app.
+> - **Indicadores, aba "Gráficos":** barras **horizontais**, em **duas colunas** (2 gráficos em cima, 2 embaixo) e "PPU perto de acabar" embaixo, na largura toda.
+> - Entrega só do arquivo padrão `EARL_Forecast_V15.html` e de `EARL_prompt_continuidade_V15.md`. Ver "e28" em 4-E.
+> - **Em andamento (parado):** narração do vídeo tutorial (o `gravar_tutorial.js` ainda usa a pílula "Consumo e receita", que saiu na e18; e o `capturar.js` busca "Classe G", que no banco de químicas é "CLASS G").
+> - **Pendente:** a planilha do banco de químicos/casing não chegou. O título da operação ainda não vai para as planilhas exportadas nem para os Indicadores.
+>
+> Antes, em 28/11/2026 — **entrega _V14: EARL Forecast e27 + Gerencial g26**:
 > - **Janela da operação ("Previsão de recursos"):** cada item PPU mostra o **valor unitário em US$** (o final: preço do contrato na data da operação, a parte em R$ pelo câmbio do mês) e o **total** (quantidade × unitário); Químicas e Casing mostram o **COGS unitário e o total em US$**. Embaixo de cada seção, a soma (valor cheio, sem os riscos).
 > - **Indicadores, abas Químicas e Casing:** tabela **consumo por mês** (produto × mês, em COGS US$ ou em quantidade) e gráfico dos **itens mais usados por mês** (os maiores + "Outros", com "⬇ Excel").
 > - **Aba "Receita e COGS":** o gráfico por mês saiu de cima da tabela e virou **"Receita por contrato e mês"** embaixo dela, como o gráfico de RES que o Hugo mandou: barras empilhadas por contrato (só receita), curvas ou tendência linear de cada contrato no eixo da direita, legenda para escolher os contratos ("Todos"/"Nenhum"), "⬇ Excel", só com as cores do Brand Style Guide da Halliburton.
@@ -689,6 +698,18 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
   - Painel de Compras: `engenharia` 37, `invariantes` 64, `pedidos_enviados` 15, `regressao` 6, `reproduzir` ok.
   - Ajustes de expectativa nos testes antigos (mudanças pedidas): sonda "NS-32 - Norbe VIII" nos seletores, no assunto do e-mail e na matriz do Gerencial; coluna "Saldo na sonda" no e-mail; colunas novas nas exportações; versão g16.
 - **Pendências:** os textos novos ainda sem EN/ES; a tabela de câmbio não tem importação por planilha (é digitada); a "Frente" do PA ainda precisa de ajuste (a planilha fatura com outra regra).
+
+### e28 + Gerencial g27 — título da operação, cancelar, concluir depois, divergências, gráficos horizontais — entrega _V15 (30/11/2026)
+
+- **Pedidos do Hugo (30/11/2026):** no box de concluir operação: "campo para comentários"; "na seleção dos materiais seja possível escrever ou o número SAP ou o nome do produto"; "pré-visualização do COGS total assim como está na receita nos itens PPUs"; "as químicas e casing equipments disponíveis para seleção devem ser os disponíveis no banco de dados dos produtos no app"; "no cabeçalho as informações do cabeçalho do box da operação como tipo de operação, revestimento, etc."; "permita que o usuário salve a edição para concluir em um outro momento". No box da operação: "Título da Operação no campo 1 Identificação, de escrita livre, no início dessa seção, numa linha inteira"; "use esse campo como nome no display das operações no gantt, calendário, etc."; "botão para visualizar as divergências de consumo"; "botão para operação cancelada … travando o box para edição e … com uma transparência … como se fosse uma sombra". Nos gráficos de barras: "troque por gráficos de barras na horizontal os 4 gráficos posicionando-os em duas colunas".
+- **Código:** `eng_e28.js` (App): `engTitOp`/`engNomeOp`, `engCancelada`, `engCatQuim`/`engCatCas`, `engBuscaCat`, `engCancelar`/`engReativar` (askConfirm com `input` do motivo), `engE28Banner` (faixa cancelada / rascunho), `engE28Botoes` (no lugar do `engConcBotoes` no rodapé: Divergências ou Cancelar; na cancelada, Reativar), `engDivergencias`/`renderEngDiv` (estado `engDiv`).
+- **Patch, bloco e28:** campo `titulo` (salvo com trim em `savePlanned`); topo da janela; `travado` também na cancelada; `<fieldset class="eng-mb-fs" disabled>` em volta do corpo da janela; sem "Σ Consumo PPU" e sem o resumo de receita na cancelada; `pjTravadaEng` inclui a cancelada (não se arrasta, data travada na lista); Gantt (`renderPlanGantt` sem tirar as canceladas; `.gp.eng-canc`; título nos rótulos e nas barras), calendário (`.eng-cal-op`, `.eng-canc`), lista (`tr.eng-canc`, `.eng-tit-l`); legenda "Cancelada"; `chemItems` e `matCatalogo('quimico')` = `engCatQuim()`; `duplicatePlanned` sem `ppuCons`/`concluida`/`concRasc`/`cancelada`; pílula `canc` em `engPilOk`/`engPilFiltra` (prev/conc/atras não contam a cancelada).
+- **eng_contratos.js (janela de consumo/concluir):** `engConsCab` (cabeçalho), busca `.ec-busca-<quim|cas>` (lista `.ec-busca-it`, Enter = primeiro, Esc limpa), `tfoot` com `.ec-tot-cogs-<campo>`, comentários `.ec-cons-obs` → `ppuCons.obs`, `salvarRasc` → `concRasc {data, linhas, quim, cas, pes, obs, em, por}` (strings como digitadas); `abrirEngCons` com `concluir` e `concRasc` abre do rascunho; `engSemRasc` tira o rascunho quando conclui.
+- **eng_e17.js:** botão "✓ Continuar a conclusão" (`.eng-concluir-rasc`); `ENG_PILULAS` com "Canceladas"; `engPilEscopo` com as canceladas; `duplicarPoco` sem `concRasc`/`cancelada`; `engRC` = null na cancelada.
+- **Gerencial g27:** `GF_ORDEM = ['ppu', 'ct', 'risco', 'sonda', 'acab']`; `cardsGf` dentro de `.gf-grade` (2 colunas; `.gf-largo` no acab); `desenharBarrasH` no lugar de `desenharBarrasV` (com `barraH`).
+- **Versões:** `EARL Forecast e28 (base v115)`, `EARL Gerencial g27`.
+- **Testes (30/11/2026):** __RESULTADOS__
+- **Entrega V15:** só `EARL_Forecast_V15.html` e este prompt.
 
 ### e27 + Gerencial g26 — valores em US$ na janela da operação; consumo por mês; receita por contrato embaixo da matriz — entrega _V14 (28/11/2026)
 

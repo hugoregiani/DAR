@@ -123,13 +123,13 @@
       onClick: () => engReabrir(d)
     }, "\u21BA Reabrir"));
     return engH("button", {
-      className: "btn-g eng-concluir",
-      title: "Marca a opera\xE7\xE3o como conclu\xEDda: pergunta se as conting\xEAncias foram usadas e confirma o consumo",
+      className: 'btn-g eng-concluir' + (d.concRasc ? ' eng-concluir-rasc' : ''),
+      title: d.concRasc ? 'Continua a conclusão salva em ' + fmtDH(d.concRasc.em) + (d.concRasc.por ? ' por ' + d.concRasc.por : '') : "Marca a opera\xE7\xE3o como conclu\xEDda: pergunta se as conting\xEAncias foram usadas e confirma o consumo",
       onClick: () => {
         var salvo = travado ? d : salvar(d);
         if (salvo) abrirEngConcluir(salvo);
       }
-    }, "\u2713 Concluir opera\xE7\xE3o");
+    }, d.concRasc ? "\u2713 Continuar a conclus\xE3o" : "\u2713 Concluir opera\xE7\xE3o"); // e28: rascunho da conclusão
   };
   var engConcTag = j => engConcluida(j) ? engH("span", {
     className: "ec-tag ec-tag-conc",
@@ -398,7 +398,7 @@
     m: new WeakMap()
   }), [db]);
   var engRC = j => {
-    if (!j) return null;
+    if (!j || j.status === PJ_STATUS.CANC) return null; // e28: a cancelada não tem receita nem COGS
     var C = engRcCache;
     var v = C.m.get(j);
     if (v) return v;
@@ -470,9 +470,9 @@
   /* ---- 5. pílulas de filtro do plano (Gantt, Calendário e Lista; Visão geral e contrato) ----
      O estado (engPil) e o teste de cada pílula (engPilOk/engPilFiltra) ficam no começo do App (patch), porque o
      planBase (useMemo) roda antes deste código. Dentro de cada grupo vale "ou"; entre os grupos, "e". */
-  var ENG_PILULAS = [['sit', 'Situação', [['prev', 'Previstas'], ['conc', 'Concluídas'], ['atras', 'Atrasadas']]], ['marc', 'Marcas', [['cont', 'Contingência'], ['risco', 'Com risco'], ['fora', 'Risco 100%']]], ['ho', 'Handover', [['hoS', 'Handover enviado'], ['hoN', 'Sem handover']]]];
+  var ENG_PILULAS = [['sit', 'Situação', [['prev', 'Previstas'], ['conc', 'Concluídas'], ['atras', 'Atrasadas'], ['canc', 'Canceladas']]], ['marc', 'Marcas', [['cont', 'Contingência'], ['risco', 'Com risco'], ['fora', 'Risco 100%']]], ['ho', 'Handover', [['hoS', 'Handover enviado'], ['hoN', 'Sem handover']]]];
   var engPilEscopo = () => (planJobs || []).filter(j => {
-    if (!j || j.status === PJ_STATUS.CANC) return false;
+    if (!j) return false; // e28: as canceladas também (pílula "Canceladas")
     if (ctSel) return pjDoContrato(j, ctSel);
     var c = ctDoJob(j);
     if (c && c.archived) return false;
@@ -633,7 +633,7 @@
       var rig = engDup.rig ? (db.rigs || []).find(r => r.id === engDup.rig) : null;
       var novos = lSel.map(j => {
         var o = JSON.parse(JSON.stringify(j));
-        ['ppuCons', 'concluida', 'handoverId', 'hoEmailEm', 'hoEmailVersao', 'mobId', 'releasedAt', 'releasedBy', 'devolvida'].forEach(k => {
+        ['ppuCons', 'concluida', 'concRasc', 'cancelada', 'handoverId', 'hoEmailEm', 'hoEmailVersao', 'mobId', 'releasedAt', 'releasedBy', 'devolvida'].forEach(k => {
           delete o[k];
         });
         o.id = uid();

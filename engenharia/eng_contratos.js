@@ -1421,6 +1421,26 @@
       return true;
     });
   };
+  // e28: concluiu → o rascunho da conclusão sai
+  var engSemRasc = (j, reg) => {
+    if (!reg || !j || !j.concRasc || !j.ppuCons) return j;
+    var o = {
+      ...j
+    };
+    delete o.concRasc;
+    return o;
+  };
+  // e28: cabeçalho da janela de concluir/consumo com os dados da operação (como no topo da janela da operação)
+  var engConsCab = (pj, rig, ct) => {
+    var tp = tipoTxt(pj) || pj.tipoOp || '';
+    var campos = [['Título', engTitOp(pj)], ['Tipo de operação', tp], ['Revestimento', pj.casing], ['Poço', pj.well], ['Sonda', rigFmt(rig)], ['Data prevista', pj.date ? fmtD(pj.date) : ''], ['Duração', (Number(pj.durationDays) || 1) + ' dia(s)'], ['Contrato', ct ? ct.name + (ct.numero && ct.numero !== ct.name ? ' · ' + ct.numero : '') : pj.contratoLabel], ['Cliente', ct ? ct.clientName : pj.clienteName], ['Sales Order', pj.salesOrder], ['WBS', pj.wbs], ['Nº VIDA', pj.vida]].filter(x => String(x[1] || '').trim());
+    return engH("div", {
+      className: "ec-cons-cab"
+    }, campos.map(([k, v]) => engH("div", {
+      key: k,
+      className: 'ec-cab-c' + (k === 'Título' ? ' ec-cab-tit' : '')
+    }, engH("span", null, k), engH("b", null, v))));
+  };
   /* e17: opts.concluir = "✓ Concluir operação" (eng_e17.js): usa a operação recebida (já com as contingências
      resolvidas), vem preenchido com o previsto e, ao salvar, a operação fica concluída */
   var abrirEngCons = (pj0, opts) => {
@@ -1428,6 +1448,31 @@
     var concluir = !!(opts && opts.concluir);
     var pj = concluir ? pj0 : (db.plannedJobs || []).find(j => j.id === pj0.id) || pj0;
     var c = pj.ppuCons || {};
+    // e28: conclusão salva para terminar depois (rascunho): abre do jeito que ficou
+    var rs = concluir && !pj.ppuCons && pj.concRasc;
+    if (rs) {
+      setEngCons({
+        pjId: pj.id,
+        data: rs.data || pj.date || todayStr(),
+        linhas: (rs.linhas || []).map(l => ({
+          ...l
+        })),
+        quim: (rs.quim || []).map(m => ({
+          ...m
+        })),
+        cas: (rs.cas || []).map(m => ({
+          ...m
+        })),
+        pes: (rs.pes || []).map(p => ({
+          ...p
+        })),
+        obs: rs.obs || '',
+        busca: {},
+        rasc: true,
+        concluir
+      });
+      return;
+    }
     var soma = (l, k) => {
       var o = {};
       (l || []).forEach(n => {
@@ -1475,6 +1520,8 @@
       quim: mat(c.quim, pj.chems, pQ),
       cas: mat(c.cas, pj.casingNeeds, pC),
       pes,
+      obs: c.obs || '',
+      busca: {},
       concluir
     });
   };
@@ -1621,10 +1668,10 @@
     var gravar = reg => {
       updateDB(d => ({
         ...d,
-        plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? engComConclusao({
+        plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? engSemRasc(engComConclusao({
           ...j,
           ppuCons: reg
-        }, reg, engCons.concluir) : j), [pj.id], logE(reg && engCons.concluir ? 'Operação concluída (consumo confirmado)' : reg ? pj.ppuCons ? 'Consumo da operação alterado' : 'Consumo da operação lançado' : 'Consumo da operação apagado', {
+        }, reg, engCons.concluir), reg) : j), [pj.id], logE(reg && engCons.concluir ? 'Operação concluída (consumo confirmado)' : reg ? pj.ppuCons ? 'Consumo da operação alterado' : 'Consumo da operação lançado' : 'Consumo da operação apagado', {
           detalhe: reg ? resumo(reg) : ''
         }))
       }), {
@@ -1634,10 +1681,10 @@
         user: currentUser() || '—',
         detail: reg ? resumo(reg) : ''
       });
-      setPlanDraft(x => x && x.id === pj.id ? engComConclusao({
+      setPlanDraft(x => x && x.id === pj.id ? engSemRasc(engComConclusao({
         ...x,
         ppuCons: reg
-      }, reg, engCons.concluir) : x);
+      }, reg, engCons.concluir), reg) : x);
       setEngCons(null);
       setOkMsg(reg && engCons.concluir ? 'Operação concluída ✓ — ' + fmtUSD(tU) : reg ? 'Consumo salvo ✓ — ' + fmtBRL(tB) + ' · ' + fmtUSD(tU) : 'Consumo apagado ✓');
       setTimeout(() => setOkMsg(''), 4000);
@@ -1670,7 +1717,67 @@
         em: new Date().toISOString(),
         por: currentUser() || ''
       };
-      gravar(linhas.length || reg.quim.length || reg.cas.length || pes.length || engCons.concluir ? reg : null);
+      var obs = String(engCons.obs || '').trim();
+      if (obs) reg.obs = obs; // e28: comentários da conclusão / do consumo
+      gravar(linhas.length || reg.quim.length || reg.cas.length || pes.length || obs || engCons.concluir ? reg : null);
+    };
+    // e28: salvar o que foi lançado na conclusão para terminar depois (a operação continua prevista)
+    var salvarRasc = () => {
+      var rs = {
+        data: engCons.data || '',
+        linhas: engCons.linhas.map(l => ({
+          ref: l.ref,
+          qty: l.qty || ''
+        })),
+        quim: engCons.quim.map(m => ({
+          sap: m.sap || '',
+          name: m.name || '',
+          unit: m.unit || '',
+          qty: m.qty || ''
+        })),
+        cas: engCons.cas.map(m => ({
+          sap: m.sap || '',
+          name: m.name || '',
+          unit: m.unit || '',
+          qty: m.qty || ''
+        })),
+        pes: engCons.pes.map(p => ({
+          funcao: p.funcao,
+          pessoas: p.pessoas || '',
+          dias: p.dias || ''
+        })),
+        obs: engCons.obs || '',
+        em: new Date().toISOString(),
+        por: (db.hoMail || {}).nome || currentUser() || ''
+      };
+      updateDB(d => ({
+        ...d,
+        plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? {
+          ...j,
+          concRasc: rs
+        } : j), [pj.id], logE('Conclusão salva para terminar depois', {
+          detalhe: resumo({
+            ...rs,
+            linhas: rs.linhas.filter(l => engNum(l.qty) > 0),
+            quim: rs.quim.filter(m => engNum(m.qty) > 0),
+            cas: rs.cas.filter(m => engNum(m.qty) > 0),
+            pes: rs.pes.filter(p => engNum(p.pessoas) > 0)
+          })
+        }))
+      }), {
+        kind: 'Consumo',
+        action: 'Alteração',
+        name: (rigFmt(rig) || '—') + ' — ' + (pj.well || tipoTxt(pj) || ''),
+        user: currentUser() || '—',
+        detail: 'Conclusão salva (rascunho)'
+      });
+      setPlanDraft(x => x && x.id === pj.id ? {
+        ...x,
+        concRasc: rs
+      } : x);
+      setEngCons(null);
+      setOkMsg('Conclusão salva — continue depois em “✓ Continuar a conclusão”');
+      setTimeout(() => setOkMsg(''), 5000);
     };
     var disponiveis = itens.filter(i => !engCons.linhas.some(l => l.ref === i.ref));
     var semLinhas = (n, txt) => engH("tr", null, engH("td", {
@@ -1683,6 +1790,33 @@
     var secMat = (num, titulo, campo, prevM, catalogo) => {
       var lista = engCons[campo];
       var livres = catalogo.filter(i => !lista.some(m => engKeyMat(m) === engKeyMat(i)));
+      // e28: total do COGS da seção (como o total da receita dos itens PPU)
+      var tot = lista.reduce((a, m) => {
+        var c = engCogsDe(cIdx, m);
+        var cu = c ? engNum(c.usd) : null,
+          cb = c ? engNum(c.brl) : null,
+          q = engNum(m.qty) || 0;
+        if (cu != null) a.u += q * cu;else if (cb != null) a.b += q * cb;else if (q) a.sem++;
+        return a;
+      }, {
+        u: 0,
+        b: 0,
+        sem: 0
+      });
+      // e28: acrescentar buscando pelo número SAP ou pelo nome
+      var bq = (engCons.busca || {})[campo] || '';
+      var achados = engBuscaCat(livres, bq, 40);
+      var setBq = v => setEngCons(x => ({
+        ...x,
+        busca: {
+          ...(x.busca || {}),
+          [campo]: v
+        }
+      }));
+      var escolher = it => {
+        addMat(campo, it);
+        setBq('');
+      };
       return engH(React.Fragment, null, engH("div", {
         className: "hm-sec ec-sec"
       }, num + ' · ' + titulo + ' (' + lista.length + ')'), engH("div", {
@@ -1725,16 +1859,35 @@
             [campo]: x[campo].filter(y => engKeyMat(y) !== k)
           }))
         }, "\xD7")));
-      }), !lista.length && semLinhas(8, 'Nada previsto — acrescente abaixo o que foi usado.')))), engH("select", {
-        className: 'sel ec-add ec-add-' + campo,
-        value: "",
-        onChange: e => addMat(campo, catalogo.find(i => engKeyMat(i) === e.target.value))
-      }, engH("option", {
-        value: ""
-      }, '＋ Acrescentar ' + (campo === 'quim' ? 'química' : 'item de casing') + ' do cadastro…'), livres.map(i => engH("option", {
+      }), !lista.length && semLinhas(8, 'Nada previsto — acrescente abaixo o que foi usado.')), lista.length > 0 && engH("tfoot", null, engH("tr", null, engH("td", {
+        colSpan: 6
+      }, engH("b", null, 'Total do COGS'), tot.sem ? engH("span", {
+        className: "ec-tot-sem"
+      }, ' · ' + tot.sem + ' sem COGS cadastrado') : null), engH("td", {
+        className: 'ec-num ec-tot-cogs ec-tot-cogs-' + campo
+      }, engH("b", null, fmtUSD(tot.u) + (tot.b ? ' · ' + fmtBRL(tot.b) : ''))), engH("td", null))))), engH("div", {
+        className: 'ec-busca ec-busca-w-' + campo
+      }, engH("input", {
+        className: 'ipt ec-busca-in ec-busca-' + campo,
+        value: bq,
+        placeholder: '＋ Acrescentar ' + (campo === 'quim' ? 'química' : 'item de casing') + ': digite o número SAP ou o nome (' + catalogo.length + ' no Banco de Dados)…',
+        onChange: e => setBq(e.target.value),
+        onKeyDown: e => {
+          if (e.key === 'Enter' && achados.length) {
+            e.preventDefault();
+            escolher(achados[0]);
+          } else if (e.key === 'Escape') setBq('');
+        }
+      }), bq.trim() && engH("div", {
+        className: "ec-busca-l"
+      }, achados.length ? achados.map(i => engH("button", {
         key: engKeyMat(i),
-        value: engKeyMat(i)
-      }, (i.sap ? i.sap + ' — ' : '') + String(i.name || '').slice(0, 80) + (i.unit ? ' (' + i.unit + ')' : '')))));
+        type: "button",
+        className: "ec-busca-it",
+        onClick: () => escolher(i)
+      }, engH("b", null, i.sap || '—'), engH("span", null, i.name || ''), i.unit ? engH("em", null, i.unit) : null)) : engH("div", {
+        className: "ec-busca-vazio"
+      }, 'Nada encontrado no Banco de Dados com “' + bq.trim() + '”.'))));
     };
     var funcoesLivres = [...FUNCOES_EQUIPE, ...Object.keys(prevP)].filter((f, i, a) => a.indexOf(f) === i && !engCons.pes.some(p => p.funcao === f));
     return engH("div", {
@@ -1753,7 +1906,9 @@
       onClick: fechar
     }, "\xD7")), engH("div", {
       className: "ec-cons-id"
-    }, [rigFmt(rig), pj.date ? 'planejada para ' + fmtD(pj.date) : '', ct ? ct.name + (ct.numero && ct.numero !== ct.name ? ' · ' + ct.numero : '') : '', pj.salesOrder ? 'SO ' + pj.salesOrder : ''].filter(Boolean).join(' · ')), engCons.concluir && engH("div", {
+    }, [rigFmt(rig), pj.date ? 'planejada para ' + fmtD(pj.date) : '', ct ? ct.name + (ct.numero && ct.numero !== ct.name ? ' · ' + ct.numero : '') : '', pj.salesOrder ? 'SO ' + pj.salesOrder : ''].filter(Boolean).join(' · ')), engConsCab(pj, rig, ct), engCons.rasc && engH("div", {
+      className: "eng-rasc-banner"
+    }, engH("b", null, "\uD83D\uDCDD Rascunho"), engH("span", null, 'Continuando a conclusão salva' + (pj.concRasc && pj.concRasc.em ? ' em ' + fmtDH(pj.concRasc.em) + (pj.concRasc.por ? ' por ' + pj.concRasc.por : '') : '') + '.')), engCons.concluir && engH("div", {
       className: "ec-conc-nota"
     }, "Confira o que foi usado na opera\xE7\xE3o (j\xE1 vem com o previsto) e clique em \u201C\u2713 Concluir opera\xE7\xE3o\u201D. A receita e o COGS passam a ser realizados."), !ct ? engH("div", {
       className: "ec-aviso"
@@ -1848,7 +2003,7 @@
       className: "ec-aviso"
     }, 'Acima do saldo disponível: ' + acima.map(r => r.l.ref).join(', ') + '. Dá para salvar, mas o saldo do contrato fica negativo.'), semPreco.length > 0 && engH("div", {
       className: "ec-aviso"
-    }, 'Sem valor cadastrado no contrato: ' + semPreco.map(r => r.l.ref).join(', ') + ' — não entram na receita até o contrato ter o valor.'), secMat(2, 'Químicas', 'quim', prevQ, matCatalogo('quimico')), secMat(3, 'Casing equipment', 'cas', prevC, matCatalogo('casing')), engH("div", {
+    }, 'Sem valor cadastrado no contrato: ' + semPreco.map(r => r.l.ref).join(', ') + ' — não entram na receita até o contrato ter o valor.'), secMat(2, 'Químicas', 'quim', prevQ, engCatQuim()), secMat(3, 'Casing equipment', 'cas', prevC, engCatCas()), engH("div", {
       className: "hm-sec ec-sec"
     }, '4 · Pessoal (' + engCons.pes.length + ')'), engH("div", {
       className: "tbl-scroll ec-mat-wrap"
@@ -1898,7 +2053,23 @@
     }, "＋ Acrescentar fun\xE7\xE3o…"), funcoesLivres.map(f => engH("option", {
       key: f,
       value: f
-    }, f))), (() => {
+    }, f))), engH("div", {
+      className: "fld ec-obs-fld"
+    }, engH("label", {
+      className: "lbl"
+    }, engCons.concluir ? 'Comentários da conclusão' : 'Comentários'), engH("textarea", {
+      className: "ipt ec-cons-obs",
+      rows: 3,
+      value: engCons.obs || '',
+      placeholder: "Ex.: usamos mais cimento por perda de circulação; o item 2.1 não foi usado…",
+      onChange: e => {
+        var v = e.target.value;
+        setEngCons(x => ({
+          ...x,
+          obs: v
+        }));
+      }
+    })), (() => {
       var cg = engCogsSoma(cIdx, engCons.quim.concat(engCons.cas));
       var rr = Number(pj.riscoRec) || 0;
       return engH("div", {
@@ -1929,7 +2100,11 @@
     }), engH("button", {
       className: "btn-o",
       onClick: fechar
-    }, "Cancelar"), engH("button", {
+    }, "Cancelar"), engCons.concluir && engH("button", {
+      className: "btn-o ec-cons-rasc",
+      title: "Guarda o que j\xE1 foi lan\xE7ado sem concluir a opera\xE7\xE3o; d\xE1 para continuar depois",
+      onClick: salvarRasc
+    }, "\uD83D\uDCBE Salvar e concluir depois"), engH("button", {
       className: "btn-r ec-cons-ok",
       disabled: !ct || !engCons.data,
       onClick: salvar

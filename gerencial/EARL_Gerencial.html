@@ -147,7 +147,14 @@ tr.fora td{color:var(--ink-3)}
 .g-bg{fill:transparent}
 /* g25: aba Gráficos */
 .gf-intro{margin:0 0 10px}
-.gf-graf{min-height:380px;overflow-y:hidden}
+.gf-graf{min-height:120px;overflow-y:hidden}
+.gf-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;margin-bottom:14px}
+.gf-grade .gf-card{margin-bottom:0;min-width:0}
+.gf-grade .gf-largo{grid-column:1/-1}
+@media(max-width:900px){.gf-grade{grid-template-columns:minmax(0,1fr)}}
+.gf-h .gf-tx{text-anchor:end}
+.gf-vl.gf-vlh{text-anchor:start}
+.gf-reft.gf-refth{text-anchor:start}
 .gf-tx{font-size:11px;fill:var(--ink-2);text-anchor:end}
 .gf-tx.al{fill:#C1272D;font-weight:700}
 .gf-vl{font-size:10.5px;fill:var(--ink);font-weight:600;text-anchor:middle}
@@ -455,7 +462,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
    Para cada contrato vale o arquivo mais novo. Tudo fica neste navegador (localStorage, prefixo earlger:). */
 (function () {
   'use strict';
-  var VERSAO = 'EARL Gerencial g26';
+  var VERSAO = 'EARL Gerencial g27';
   var CHAVE = 'earlger:pacotes_v1';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -1092,7 +1099,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
      itens (botão "Itens ▾", vale só para aquele gráfico; o que se desmarca fica guardado) e quantos mostrar (os maiores
      primeiro). Respeitam os filtros do topo (ano, quarto, mês, cliente, contrato, região, tipo). Valores em US$, com o
      risco de cada operação (como a matriz); "PPU perto de acabar" é sobre o contrato inteiro (consumido + previsto). ---------- */
-  var GF_ORDEM = ['ppu', 'ct', 'risco', 'acab', 'sonda'];
+  // g27: os 4 gráficos em duas colunas (2 em cima, 2 embaixo) e o "perto de acabar" na largura toda, embaixo
+  var GF_ORDEM = ['ppu', 'ct', 'risco', 'sonda', 'acab'];
   var GF = {
     ppu: {tit: 'Itens PPU com maior receita (US$)', un: 'US$', fmt: fUSD, vazio: 'Nenhum item PPU com receita no filtro.',
       nota: 'Receita de cada item PPU de cada contrato no período e nos filtros do topo, em US$, com o risco de cada operação: realizada (operações concluídas) e prevista (planejadas). Passe o mouse numa barra para ver os valores.'},
@@ -1178,67 +1186,72 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }).join('') : '<p class="vazio">Nada no filtro.</p>') + '</div></div>';
   };
   var cardsGf = function (A) {
-    var h = '';
+    var h = '<div class="gf-grade">';
     GF_ORDEM.forEach(function (key) {
       var cfg = GF[key], todos = gfLista(key, A), fora = S.gf[key].fora, sel = todos.filter(function (it) { return !fora[it.k]; }), n = S.gf[key].n;
       var mostra = n ? sel.slice(0, n) : sel;
       _gf[key] = mostra;
       var leg = key === 'risco' ? [{cor: COR.real, rot: 'Receita esperada (com o risco)'}, {cor: '#e9a6a6', rot: 'Receita em risco'}] : key === 'acab' ? [{cor: COR.real, rot: 'Consumido'}, {cor: COR.prev, rot: 'Previsto'}, {cor: '#e34948', rot: '100% do contratado', ref: 1}]
         : cfg.dois ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}, {cor: COR.cogs, rot: 'COGS'}] : [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}];
-      h += '<div class="card g-card gf-card" data-gfcard="' + key + '"><div class="card-h"><h2>' + esc(cfg.tit) + '</h2>' +
+      h += '<div class="card g-card gf-card' + (key === 'acab' ? ' gf-largo' : '') + '" data-gfcard="' + key + '"><div class="card-h"><h2>' + esc(cfg.tit) + '</h2>' +
         '<label class="g-ctl">Mostrar <select data-gfn="' + key + '">' + GF_NS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === n ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<div class="gf-sel-w"><button type="button" class="btn-o gf-sel-b" data-gfpop="' + key + '" title="Escolher quais itens aparecem neste gráfico">Itens: ' + (sel.length === todos.length ? 'todos (' + todos.length + ')' : sel.length + ' de ' + todos.length) + ' ▾</button>' + (S.gfPop === key ? popGf(key, todos) : '') + '</div></div>' +
         '<div class="g-leg gf-leg">' + leg.map(function (l) { return '<span><i' + (l.ref ? ' class="gf-lref"' : ' style="background:' + l.cor + '"') + '></i>' + esc(l.rot) + '</span>'; }).join('') + '</div>' +
         '<div class="graf gf-graf" id="gf-' + key + '"></div><p class="nota">' + esc(cfg.nota) + (mostra.length < sel.length ? ' Mostrando os ' + mostra.length + ' maiores de ' + sel.length + '.' : '') + (sel.length < todos.length ? ' ' + (todos.length - sel.length) + ' item(ns) desmarcado(s) em “Itens”.' : '') + '</p></div>';
     });
-    return h;
+    return h + '</div>';
   };
-  var desenharBarrasV = function (box, itens, key) {
+  /* g27 (pedido do Hugo, 30/11/2026): barras na horizontal — o nome de cada item à esquerda, inteiro (ou cortado com
+     "…" e completo no tooltip), a barra para a direita com o valor na ponta; uma linha por item, do maior para o menor */
+  var barraH = function (x, yTop, w, h, cor, redondo) {
+    if (!(w > 0.5)) return '';
+    var r = redondo ? Math.min(4, w, h / 2) : 0;
+    return '<path d="M' + x + ',' + yTop + 'H' + (x + w - r) + (r ? 'A' + r + ',' + r + ' 0 0 1 ' + (x + w) + ',' + (yTop + r) : '') + 'V' + (yTop + h - r) + (r ? 'A' + r + ',' + r + ' 0 0 1 ' + (x + w - r) + ',' + (yTop + h) : '') + 'H' + x + 'Z" fill="' + cor + '"/>';
+  };
+  var desenharBarrasH = function (box, itens, key) {
     var cfg = GF[key];
     if (!itens.length) { box.innerHTML = '<p class="vazio">' + esc(cfg.vazio) + '</p>'; box.style.minHeight = '0'; return; }
-    var n = itens.length, larg = Math.max(300, box.clientWidth), mL = 62, mR = 12, mT = 24, mB = 110, dois = !!cfg.dois;
-    var W = Math.max(larg, mL + mR + n * (dois ? 38 : 26)), H = 380;
-    // o nome da 1ª barra é inclinado para a esquerda: a margem cresce para ele não cortar na borda
-    var len0 = Math.min(24, String(itens[0].rot).length), b0 = (W - mL - mR) / n;
-    mL = Math.max(mL, Math.ceil(len0 * 6.2 * 0.766 - b0 / 2 + 6));
-    var pw = W - mL - mR, ph = H - mT - mB;
+    box.style.minHeight = '0';
+    var n = itens.length, W = Math.max(280, box.clientWidth), dois = !!cfg.dois;
+    var row = dois ? 32 : 24, bh = dois ? 12 : 15, mT = 4, mB = 26, mR = 66;
+    var maxLen = Math.max.apply(null, itens.map(function (it) { return String(it.rot).length; }));
+    var mL = Math.round(Math.min(W * 0.44, Math.max(80, maxLen * 6.3 + 14)));
+    var pw = Math.max(40, W - mL - mR), H = mT + n * row + mB;
     var tot = function (it) { return it.segs.reduce(function (a, s0) { return a + Math.max(0, s0.v); }, 0); };
     var vals = [key === 'acab' ? 100 : 1];
     itens.forEach(function (it) { vals.push(tot(it)); if (dois) vals.push(it.extra.v); });
-    var E = escala(vals, 5), y = function (v) { return mT + ph - (v - E.lo) / (E.hi - E.lo) * ph; };
-    var band = pw / n, bw = dois ? Math.max(5, Math.min(26, (band * 0.74 - 2) / 2)) : Math.max(6, Math.min(42, band * 0.6));
+    var E = escala(vals, 4), x = function (v) { return mL + (v - E.lo) / (E.hi - E.lo) * pw; };
     var fmtE = key === 'acab' ? function (v) { return nf(0, 0)(v) + '%'; } : fEixo;
-    var s = '<svg class="g-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(cfg.tit) + '">';
-    s += E.ticks.map(function (v) { var yy = Math.round(y(v)) + '.5'; return '<line class="g-grade' + (v === 0 ? ' base' : '') + '" x1="' + mL + '" x2="' + (W - mR) + '" y1="' + yy + '" y2="' + yy + '"/><text class="g-ty" x="' + (mL - 8) + '" y="' + (y(v) + 4) + '">' + fmtE(v) + '</text>'; }).join('');
-    s += '<text class="g-ty g-un" x="' + (mL - 8) + '" y="11">' + esc(cfg.un) + '</text>';
+    var cabe = Math.max(6, Math.floor((mL - 14) / 6.3));
+    var s = '<svg class="g-svg gf-h" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(cfg.tit) + '">';
+    s += E.ticks.map(function (v) { var xx = Math.round(x(v)) + '.5'; return '<line class="g-grade' + (v === 0 ? ' base' : '') + '" x1="' + xx + '" x2="' + xx + '" y1="' + mT + '" y2="' + (H - mB) + '"/><text class="g-tx" x="' + x(v) + '" y="' + (H - 8) + '">' + fmtE(v) + '</text>'; }).join('');
     itens.forEach(function (it, i) {
-      var cx = mL + band * i + band / 2, x0 = dois ? cx - bw - 1 : cx - bw / 2, b = '', acc = 0, pos = it.segs.filter(function (s0) { return s0.v > 0; }), j = 0;
-      pos.forEach(function (s0) { j++; var yb = y(acc) - (acc > 0 ? 2 : 0), yt = y(acc + s0.v); b += coluna(x0, yt, bw, yb - yt, s0.cor, j === pos.length); acc += s0.v; });
-      if (dois && it.extra.v > 0) b += coluna(cx + 1, y(it.extra.v), bw, y(0) - y(it.extra.v), it.extra.cor, true);
-      var topo = Math.min(y(acc), dois ? y(Math.max(0, it.extra.v)) : Infinity);
-      var rot = it.rot.length > 24 ? it.rot.slice(0, 23) + '…' : it.rot;
+      var y0 = mT + i * row + (row - (dois ? 2 * bh + 2 : bh)) / 2, b = '', acc = 0, pos = it.segs.filter(function (s0) { return s0.v > 0; }), j = 0;
+      pos.forEach(function (s0) { j++; var xa = x(acc) + (acc > 0 ? 2 : 0), xb = x(acc + s0.v); b += barraH(xa, y0, xb - xa, bh, s0.cor, j === pos.length); acc += s0.v; });
+      if (dois && it.extra.v > 0) b += barraH(x(0), y0 + bh + 2, x(it.extra.v) - x(0), bh, it.extra.cor, true);
+      var fim = Math.max(x(acc), dois ? x(Math.max(0, it.extra.v)) : 0);
+      var rot = String(it.rot).length > cabe ? String(it.rot).slice(0, cabe - 1) + '…' : String(it.rot);
       s += '<g class="g-mes gf-b' + (it.alerta ? ' gf-al' : '') + (key === 'ct' && S.f.contrato === it.k ? ' on' : '') + '" tabindex="0" data-i="' + i + '" data-k="' + esc(it.k) + '" aria-label="' + esc(it.rot + ': ' + it.aria) + '">' +
-        '<rect class="g-bg" x="' + (mL + band * i + 1) + '" y="' + mT + '" width="' + Math.max(1, band - 2) + '" height="' + ph + '" rx="6"/>' + b +
-        (band >= 34 ? '<text class="gf-vl" x="' + cx + '" y="' + (topo - 5) + '">' + esc(key === 'acab' ? nf(0, 0)(it.valor) + '%' : fEixo(it.valor)) + '</text>' : '') +
-        '<text class="gf-tx' + (it.alerta ? ' al' : '') + '" transform="translate(' + (cx + 3) + ',' + (mT + ph + 12) + ') rotate(-40)">' + esc(rot) + '</text></g>';
+        '<rect class="g-bg" x="2" y="' + (mT + i * row + 1) + '" width="' + (W - 4) + '" height="' + (row - 2) + '" rx="6"/>' +
+        '<text class="gf-tx' + (it.alerta ? ' al' : '') + '" x="' + (mL - 8) + '" y="' + (mT + i * row + row / 2 + 4) + '">' + esc(rot) + '</text>' + b +
+        '<text class="gf-vl gf-vlh" x="' + (fim + 6) + '" y="' + (y0 + bh - 3) + '">' + esc(key === 'acab' ? nf(0, 0)(it.valor) + '%' : fEixo(it.valor)) + '</text></g>';
     });
-    if (key === 'acab') { var y100 = Math.round(y(100)) + '.5'; s += '<line class="gf-ref" x1="' + mL + '" x2="' + (W - mR) + '" y1="' + y100 + '" y2="' + y100 + '"/><text class="gf-reft" x="' + (W - mR - 2) + '" y="' + (y(100) - 5) + '">100% do contratado</text>'; }
+    if (key === 'acab') { var x100 = Math.round(x(100)) + '.5'; s += '<line class="gf-ref" x1="' + x100 + '" x2="' + x100 + '" y1="' + mT + '" y2="' + (H - mB) + '"/><text class="gf-reft gf-refth" x="' + (x(100) + 4) + '" y="' + (mT + 10) + '">100%</text>'; }
     s += '</svg>';
     box.innerHTML = s;
-    box.style.overflowX = W > larg ? 'auto' : '';
+    box.style.overflowX = '';
     var T = dica(box);
     box.querySelectorAll('.gf-b').forEach(function (el) {
       var i = Number(el.dataset.i), it = itens[i];
       T.ligar(el, function () {
         T.inicio(it.tit || it.rot);
         it.linhas.forEach(function (l) { T.linha(l[0], l[1], l[2]); });
-        var tw = T.el.offsetWidth, cx = mL + band * i + band / 2, sl = box.scrollLeft;
-        var lx = cx + band / 2 + 4 + tw > sl + larg ? cx - band / 2 - tw - 4 : cx + band / 2 + 4;
-        T.pos(Math.max(sl, Math.min(sl + larg - tw, lx)), mT);
+        var tw = T.el.offsetWidth, th = T.el.offsetHeight, yb = mT + (i + 1) * row;
+        T.pos(Math.max(0, Math.min(W - tw, mL + 12)), yb + th + 4 > H ? Math.max(0, mT + i * row - th - 4) : yb);
       }, function () { if (key === 'ct') { S.f.contrato = S.f.contrato === it.k ? '' : it.k; render(); } });
     });
   };
-  var desenharGf = function () { GF_ORDEM.forEach(function (key) { var box = $('#gf-' + key); if (box) desenharBarrasV(box, _gf[key] || [], key); }); };
+  var desenharGf = function () { GF_ORDEM.forEach(function (key) { var box = $('#gf-' + key); if (box) desenharBarrasH(box, _gf[key] || [], key); }); };
   var margemTxt = function (r, c) { return r ? fN((r - c) / r * 100) + '%' : '—'; };
 
   var telaVazia = function () {

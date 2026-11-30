@@ -98,6 +98,34 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e28 + Gerencial g27 (30/11/2026) — título da operação, cancelar, concluir depois, divergências, gráficos horizontais
+
+Pedidos do Hugo (código em `eng_e28.js`; patch, bloco e28; a janela de concluir/consumo em `eng_contratos.js`):
+- **Título da operação:** campo livre na 1ª linha da seção 1 (linha inteira), guardado em `titulo`. É o nome nas barras
+  e nos rótulos do Gantt, no calendário, na janela do dia e na lista (`engNomeOp`: título, senão poço/tipo), e aparece no
+  topo da janela da operação.
+- **⊘ Marcar como cancelada** (operação prevista): pergunta o motivo (opcional) e grava `status: CANCELADA` +
+  `cancelada {em, por, motivo, statusAnt}`. A janela fica travada (`<fieldset disabled>`, sem Salvar, consumo, concluir
+  e excluir; faixa "Operação cancelada"); "↺ Reativar operação" volta ao status anterior. No Gantt, no calendário e na
+  lista a cancelada aparece apagada (sombra listrada, `.eng-canc`); legenda "Cancelada"; pílula "Canceladas" (e as
+  outras pílulas de situação não a contam). Continua fora da receita, do COGS, da fila da sonda e das exportações
+  (`engRC` → null, `engOpsDoCt`). Duplicar não leva a conclusão, o rascunho nem o cancelamento.
+- **Concluir operação** (janela de consumo): cabeçalho com os dados da operação (`engConsCab`: título, tipo,
+  revestimento, poço, sonda, data, duração, contrato, cliente, SO, WBS, VIDA); químicas e casing acrescentados por
+  **busca pelo SAP ou pelo nome** (`engBuscaCat`, Enter = o primeiro) — só os do Banco de Dados do app (`engCatQuim` =
+  `db.quimicos`; `engCatCas` = `db.casingEquip`); **total do COGS** de cada seção no rodapé da tabela; **comentários**
+  (`ppuCons.obs`); **"💾 Salvar e concluir depois"** guarda o lançado em `concRasc` sem concluir (o botão da janela vira
+  "✓ Continuar a conclusão", com a faixa do rascunho; ao concluir, o rascunho sai).
+- As químicas para escolher na janela da operação (e nas outras listas de químicas, `matCatalogo('quimico')`) também
+  passaram a ser as do banco de químicas do app.
+- **⚖ Divergências** (operação concluída): previsto × consumido de cada item PPU, química, casing e pessoal
+  (homem-dia), com a diferença em quantidade, em %, em US$ (preço do contrato / COGS), a situação (a mais, a menos, não
+  previsto, não usado) e os comentários da conclusão; o botão mostra quantas linhas divergem.
+- **Gerencial g27:** a aba "Gráficos" passou a barras **horizontais**, em duas colunas (itens PPU e contratos em cima;
+  receita em risco e sondas embaixo) e "PPU perto de acabar" na largura toda, embaixo.
+- Teste novo: `tests/e2e_e28.js`. Testes antigos ajustados: `e2e_contratos`, `e2e_quimicos`, `e2e_engenharia` (química
+  pela busca e do banco de dados), `e2e_e26` (barras horizontais e a ordem dos gráficos).
+
 ### e27 + Gerencial g26 (28/11/2026) — valores em US$ na janela da operação; consumo por mês; receita por contrato
 
 Pedidos do Hugo: "preciso ver no box da operação o valor unitário (somente o final em US$) do item PPU e o total
