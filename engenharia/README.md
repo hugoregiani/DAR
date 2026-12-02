@@ -98,6 +98,15 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### Arquivo em branco (02/12/2026) — `gerar_em_branco.py`
+
+Pedido do Hugo: "a última versão do app sem nenhum contrato carregado". `python3 gerar_em_branco.py EARL_Engenharia.html
+EARL_Forecast_Vnn_em_branco.html` gera o mesmo app, que abre sem contratos: na primeira abertura (sem dados guardados)
+os contratos da semente (`CONTRATOS_SEED`) vão para `ctApagados` — a lista que impede a migração de recriá-los, a mesma
+de quando se apaga um contrato — e saem operações, handovers, templates e contagens ligados a eles; o armazenamento tem
+prefixo próprio (`earlengbranco:`). Importar um contrato tira o id dele da lista (eng_app.js). Os bancos de químicas,
+casing e sondas continuam.
+
 ### e28 + Gerencial g27 (30/11/2026) — título da operação, cancelar, concluir depois, divergências, gráficos horizontais
 
 Pedidos do Hugo (código em `eng_e28.js`; patch, bloco e28; a janela de concluir/consumo em `eng_contratos.js`):
