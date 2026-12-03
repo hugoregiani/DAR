@@ -184,11 +184,19 @@
             k,
             prev: 0,
             real: 0,
+            ovReal: 0,
+            ovQtd: 0,
             n
           };
           ord.push(k);
         }
         m[k][campo] += engNum(n.qty) || 0;
+        // e29: COGS final informado na conclusão (US$) na linha consumida
+        var ov = campo === 'real' && n.usdTot != null && n.usdTot !== '' ? engNum(n.usdTot) : null;
+        if (ov != null) {
+          m[k].ovReal += ov;
+          m[k].ovQtd += engNum(n.qty) || 0;
+        }
       });
       put(prev, 'prev');
       put(real, 'real');
@@ -196,6 +204,8 @@
         var x = m[k],
           u = unitUsd(x.n),
           dif = x.real - x.prev;
+        var vPrev = u != null ? x.prev * u : null;
+        var vReal = x.ovQtd ? x.ovReal + (u != null ? (x.real - x.ovQtd) * u : 0) : u != null ? x.real * u : null;
         return {
           ...info(x.n),
           k,
@@ -204,9 +214,10 @@
           dif,
           pct: x.prev ? dif / x.prev * 100 : null,
           u,
-          vPrev: u != null ? x.prev * u : null,
-          vReal: u != null ? x.real * u : null,
-          vDif: u != null ? dif * u : null,
+          vPrev,
+          vReal,
+          vDif: vReal != null && vPrev != null ? vReal - vPrev : vReal != null && !x.prev ? vReal : null,
+          manual: !!x.ovQtd,
           sit: sit(x.prev, x.real)
         };
       });
@@ -369,8 +380,9 @@
       }, x.pct == null ? '—' : (x.pct > 0 ? '+' : '') + fmtNum(Math.round(x.pct * 10) / 10) + '%'), temV ? engH("td", {
         className: "ec-num"
       }, x.u == null ? '—' : fmtPUSD(x.u)) : null, temV ? engH("td", {
-        className: "ec-num"
-      }, difU(x.vDif)) : null, engH("td", null, engH("span", {
+        className: 'ec-num' + (x.manual ? ' eng-div-man' : ''),
+        title: x.manual ? 'O COGS final desta linha foi informado na conclusão: realizado ' + fmtUSD(x.vReal) : undefined
+      }, difU(x.vDif), x.manual ? ' ✎' : '') : null, engH("td", null, engH("span", {
         className: cls(x.sit)
       }, SIT[x.sit] || x.sit))))))) : engH("div", {
         className: "eng-help"

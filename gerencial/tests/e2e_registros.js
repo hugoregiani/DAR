@@ -5,7 +5,7 @@
 // os cards, os dois gráficos, a tabela (mês, quarto e total) e o Excel; sobrescrever na mesma data, remover,
 // exportar/importar, armazenamento cheio e a escolha do que mostrar nos gráficos.
 // Uso: node gerencial/tests/e2e_registros.js [EARL_Gerencial.html] [pasta das telas]
-const {abrir} = require('../../engenharia/tests/harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('../../engenharia/tests/harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -131,7 +131,7 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   await page.waitForSelector('[data-a="arq"]');
   await carregar(page, 'v1.json', V1);
   await page.waitForSelector('.kpis');
-  conf((await page.textContent('#ver')).includes('g27'), 'versão g27');
+  conf((await page.textContent('#ver')).includes('g28'), 'versão g28');
 
   console.log('Registrar');
   conf(await page.locator('.bar [data-a="regAbrir"]').count() === 1 && (await page.$$eval('.tab', l => l.map(b => b.textContent.trim())))[2] === 'Comparar registros (0)', 'botão "📌 Registrar" na barra do topo e aba "Comparar registros (0)"');
@@ -254,7 +254,7 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   T = await lerCx(page);
   conf(JSON.stringify(T.ft) === JSON.stringify(celulasTotal(ano(linhas(V1), '2027'), ano(linhas(V2), '2027'), ['r', 'c'])) && T.ft.slice(-1)[0] === '0,0%', 'Ano 2027: só jan/2027, sem alteração', T.ft);
   await page.selectOption('[data-f="ano"]', '2026');
-  await page.selectOption('[data-f="cliente"]', 'Shell');
+  await filtroTopo(page, 'cliente', 'Shell');
   cs = await cards(page);
   const sA = A26.filter(x => ['o4', 'o5'].includes(x.k)), sB = B26.filter(x => ['o4', 'o7'].includes(x.k));
   conf(cs[0][1] === 'US$ ' + nf2(tot(sB).r) && cs[0][2] === 'base 01/10/2026: US$ ' + nf2(tot(sA).r), 'filtro de cliente (Shell) vale na comparação', cs[0]);

@@ -18,7 +18,8 @@
     }
     setEngExpSel({
       sel: ativos.map(c => c.id),
-      gr: [] // e22: grupos (um arquivo por grupo), desmarcados no começo
+      gr: [], // e22: grupos (um arquivo por grupo), desmarcados no começo
+      modo: 'ct' // e29: 'completo' = um arquivo só com todos os contratos e grupos
     });
   };
   var renderEngExpSel = () => {
@@ -41,7 +42,8 @@
       ...x,
       gr: (x.gr || []).includes(id) ? x.gr.filter(y => y !== id) : [...(x.gr || []), id]
     }));
-    var nArqs = escolhidos.length + grSel.length;
+    var completo = engExpSel.modo === 'completo'; // e29: um arquivo só, com todos os contratos e grupos
+    var nArqs = completo ? 1 : escolhidos.length + grSel.length;
     var nArq = (db.contratos || []).filter(c => c && c.archived).length; // e20: os arquivados não aparecem nem entram no nome
     var nOps = c => (db.plannedJobs || []).filter(j => j.status !== PJ_STATUS.CANC && pjDoContrato(j, c)).length;
     // operações sem contrato (ou de contrato arquivado) não vão em nenhum arquivo
@@ -62,8 +64,22 @@
       className: "modal-close",
       onClick: fechar
     }, "\xD7")), engH("div", {
+      className: "seg eng-expsel-modo",
+      role: "group",
+      "aria-label": "Como exportar"
+    }, [['ct', 'Um arquivo por contrato'], ['completo', '📦 Arquivo completo (todos os grupos e contratos)']].map(([k, l]) => engH("button", {
+      key: k,
+      type: "button",
+      className: 'eng-expsel-m-' + k + ((engExpSel.modo || 'ct') === k ? ' on' : ''),
+      onClick: () => setEngExpSel(x => ({
+        ...x,
+        modo: k
+      }))
+    }, l))), completo ? engH("div", {
+      className: "ec-imp-ajuda eng-expsel-completo"
+    }, "Sai ", engH("b", null, "um arquivo .json só"), " com ", engH("b", null, "os " + ativos.length + " contratos ativos"), grupos.length ? engH(React.Fragment, null, ", ", engH("b", null, grupos.length + " grupo(s)"), " (" + grupos.map(g => g.nome).join(', ') + ")") : null, ", as operações, os consumos, os handovers e o inventário das sondas (e as sondas, o câmbio, os químicos e o casing). Quem importar recebe tudo e os grupos são recriados.") : engH("div", {
       className: "ec-imp-ajuda"
-    }, "Este arquivo tem ", engH("b", null, ativos.length + " contratos ativos"), ". Marque os que quer exportar: ", engH("b", null, "sai um arquivo .json para cada contrato"), ", com as operações, os consumos, os handovers e o inventário das sondas dele (e as sondas, o câmbio, os químicos e o casing)."), engH("div", {
+    }, "Este arquivo tem ", engH("b", null, ativos.length + " contratos ativos"), ". Marque os que quer exportar: ", engH("b", null, "sai um arquivo .json para cada contrato"), ", com as operações, os consumos, os handovers e o inventário das sondas dele (e as sondas, o câmbio, os químicos e o casing)."), !completo && engH("div", {
       className: "tbl-scroll"
     }, engH("table", {
       className: "db-table eng-expsel-tab",
@@ -97,7 +113,7 @@
       })), engH("td", null, engH("b", null, c.name)), engH("td", null, c.clientName || '—'), engH("td", {
         className: "ec-num"
       }, nOps(c)));
-    })))), grupos.length > 0 && engH("div", {
+    })))), !completo && grupos.length > 0 && engH("div", {
       className: "eng-expsel-grs"
     }, engH("div", {
       className: "ec-imp-ajuda"
@@ -121,7 +137,9 @@
       "aria-label": 'Exportar o grupo ' + g.nome
     })), engH("td", null, engH("b", null, "🗂 " + g.nome)), engH("td", null, g.cts.map(c => c.name).join(', '))))))), engH("div", {
       className: "eng-expsel-nome"
-    }, engH("span", null, nArqs === 1 ? "Arquivo" : "Arquivos (" + nArqs + ")"), nArqs ? escolhidos.map(c => engH("code", {
+    }, engH("span", null, nArqs === 1 ? "Arquivo" : "Arquivos (" + nArqs + ")"), completo ? engH("code", {
+      className: "eng-expsel-arqnome eng-expsel-arqcompleto"
+    }, 'EARL_FORECAST_COMPLETO_' + quando + '.json') : nArqs ? escolhidos.map(c => engH("code", {
       key: c.id,
       className: "eng-expsel-arqnome"
     }, engNomeArqCt(c, quando))).concat(grupos.filter(g => grSel.includes(g.id)).map(g => engH("code", {
@@ -147,9 +165,9 @@
         var ids = sel.slice(),
           gids = grSel.slice();
         setEngExpSel(null);
-        engExportar(ids, gids);
+        engExportar(ids, gids, completo);
       }
-    }, nArqs ? '⬇ Exportar ' + nArqs + (nArqs === 1 ? ' arquivo' : ' arquivos') : 'Marque um contrato'))));
+    }, completo ? '⬇ Exportar o arquivo completo' : nArqs ? '⬇ Exportar ' + nArqs + (nArqs === 1 ? ' arquivo' : ' arquivos') : 'Marque um contrato'))));
   };
 
   /* ---- 2. calendário: o tipo no dia e a janela do dia (só as operações daquele dia) ---- */

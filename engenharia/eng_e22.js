@@ -357,6 +357,9 @@
   var engCardCt = (ct, i, rCt, gid) => {
     var el = rCt(ct, i);
     var k = 'ct:' + ct.id;
+    if (engExcl) return engExclCard(React.cloneElement(el, {
+      key: k
+    }), ct); // e29: modo "🗑 Excluir contratos"
     return React.cloneElement(el, {
       key: k,
       className: (el.props.className || '') + ' eng2-arrastavel' + engArrClasse(k),
@@ -370,7 +373,7 @@
     var cts = g.cts || [];
     var lista = planJobs.filter(j => cts.some(c => pjDoContrato(j, c)));
     var st = engStats(lista);
-    var aberto = !!engGrAberto[g.id];
+    var aberto = !!engGrAberto[g.id] || !!engExcl; // e29: no modo de excluir, os grupos abrem
     var alternar = () => setEngGrAberto(x => ({
       ...x,
       [g.id]: !x[g.id]
@@ -463,7 +466,7 @@
   };
   // a barra acima dos cards
   var [engGrDlg, setEngGrDlg] = useState(null);
-  var engCardsBarra = () => engH("div", {
+  var engCardsBarra = () => engExcl ? engExclBarra() : engH("div", {
     className: "eng2-cards-barra"
   }, engH("button", {
     type: "button",
@@ -474,7 +477,15 @@
       sel: []
     }),
     title: "Juntar contratos num card só (por cliente, região, tipo… como preferir)"
-  }, "🗂 Novo grupo"), engH("span", null, "Arraste os cards para mudar a ordem. Solte um contrato no meio de um grupo para colocá-lo nele."));
+  }, "🗂 Novo grupo"), engH("button", {
+    type: "button",
+    className: "btn-o eng2-excl-ab",
+    disabled: !(db.contratos || []).some(c => !c.archived),
+    onClick: () => setEngExcl({
+      sel: []
+    }),
+    title: "Escolher, marcando a caixinha de cada card, os contratos que quer apagar"
+  }, "🗑 Excluir contratos"), engH("span", null, "Arraste os cards para mudar a ordem. Solte um contrato no meio de um grupo para colocá-lo nele."));
   // janela: novo grupo / renomear / pôr um contrato num grupo
   var renderEngGrDlg = () => {
     var dl = engGrDlg;

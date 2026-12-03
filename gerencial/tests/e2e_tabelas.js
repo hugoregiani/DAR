@@ -4,7 +4,7 @@
 // "só este", marcar/desmarcar, buscar, (Selecionar tudo), cancelar, Esc, clique fora, seleção em duas colunas, rótulos
 // múltiplos (Contratos), meses na Data, o total só das linhas visíveis, limpar, e que a escolha fica ao trocar de aba.
 // Uso: node gerencial/tests/e2e_tabelas.js [EARL_Gerencial.html] [pasta das telas]
-const {abrir} = require('../../engenharia/tests/harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('../../engenharia/tests/harness');
 const fs = require('fs');
 const path = require('path');
 const GER = process.argv[2] || path.join(__dirname, '..', 'EARL_Gerencial.html');
@@ -90,7 +90,7 @@ const ABAS = [['contratos', 't-cts'], ['ppu', 't-ppu'], ['quim', 't-quim'], ['ca
   await page.setInputFiles('#inArq', [{name: 'eng_ana.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pacA))}, {name: 'eng_bruno.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pacB))}]);
   await page.waitForSelector('.kpis');
   await page.evaluate(() => { const m = document.getElementById('msg'); if (m) m.remove(); });
-  conf((await page.textContent('#ver')).includes('g27'), 'versão g27');
+  conf((await page.textContent('#ver')).includes('g28'), 'versão g28');
 
   console.log('Ordem crescente e decrescente em todas as colunas');
   for (const [aba, cls] of ABAS) {
@@ -158,8 +158,8 @@ const ABAS = [['contratos', 't-cts'], ['ppu', 't-ppu'], ['quim', 't-quim'], ['ca
   T = await lerTab(page, 't-cts');
   conf(T.rows.length === 1 && /ordenado por Receita US\$ \(crescente\)/.test(await page.textContent('.tf-info')), 'a seleção e a ordem ficam ao trocar de aba');
   await page.click('.t-cts tbody tr.clk');
-  conf(await page.inputValue('[data-f="contrato"]') === 'c2' && await page.textContent('.k-rec-usd b') === 'US$ ' + recShell.replace('US$ ', ''), 'clicar na linha do contrato continua filtrando a página (Contrato Beta)');
-  await page.selectOption('[data-f="contrato"]', '');
+  conf(await valorTopo(page, 'contrato') === 'c2' && await page.textContent('.k-rec-usd b') === 'US$ ' + recShell.replace('US$ ', ''), 'clicar na linha do contrato continua filtrando a página (Contrato Beta)');
+  await filtroTopo(page, 'contrato', '');
   await page.click('[data-tfclr="cts"]');
   conf(JSON.stringify((await lerTab(page, 't-cts')).ft) === JSON.stringify(total0), 'limpando, o total volta ao de antes');
 
@@ -249,10 +249,10 @@ const ABAS = [['contratos', 't-cts'], ['ppu', 't-ppu'], ['quim', 't-quim'], ['ca
   await foto(page, 't2_painel');
   await page.keyboard.press('Escape');
   await page.click('[data-tfclr="ops"]');
-  await page.selectOption('[data-f="cliente"]', 'Petrobras');
+  await filtroTopo(page, 'cliente', 'Petrobras');
   T = await lerTab(page, 't-ops');
   conf(T.rows.length === 4 && T.rows.every(r => r[1] === 'Contrato Alfa'), 'os filtros do topo continuam valendo nas tabelas (Petrobras: 4 operações)');
-  await page.selectOption('[data-f="cliente"]', '');
+  await filtroTopo(page, 'cliente', '');
 
   console.log('15 linhas visíveis, com rolagem vertical e horizontal');
   const C4 = ct('c4', 'Contrato Delta', 'TotalEnergies', 'Sudeste', [['1.1', 'Taxa de cimentação', 'dia', 400, 290]]);

@@ -61,7 +61,7 @@
         numeric: true
       }));
     }
-    return planF.rig ? lista.filter(r => r.id === planF.rig) : lista;
+    return planF.rig.length ? lista.filter(r => planF.rig.includes(String(r.id))) : lista; // e29: lista
   };
   var engInvCtsDaSonda = rigId => engContratos.filter(ct => engInvRigsDoCt(ct).some(r => r.id === rigId));
   /* catálogo de produtos químicos: o do EARL (o mesmo das operações) e o banco de Químicos */
@@ -290,7 +290,7 @@
           if (sd && !nomesRig.includes(sd)) continue;
         }
         var v = row[a.cQtd];
-        var q = typeof v === 'number' ? v : engNum(v);
+        var q = typeof v === 'number' ? v : engNumBR(v); // e29: texto de planilha
         if (q == null) {
           if (String(v == null ? '' : v).trim()) ignorados++;
           continue;
@@ -580,12 +580,16 @@
       className: "ec-itens-wrap"
     }, engH("table", {
       className: "db-table ec-itens ei-itens"
-    }, engH("thead", null, engH("tr", null, ['SAP', 'Produto', 'Unidade', 'Contagem anterior', 'Quantidade a bordo', 'Diferença', ''].map((h, k) => engH("th", {
+    }, engH("thead", null, engH("tr", null, ['SAP', 'Produto', 'Unidade', 'Contagem anterior', 'Quantidade a bordo', 'Diferença', 'COGS unit. US$', 'Valor US$', ''].map((h, k) => engH("th", {
       key: k,
-      className: k >= 3 && k <= 5 ? 'ec-num' : undefined
+      className: k >= 3 && k <= 7 ? 'ec-num' : undefined
     }, h)))), engH("tbody", null, ed.linhas.map(l => {
       var q = String(l.qtd).trim() ? engNum(l.qtd) : null;
       var dif = q != null && l.ant != null ? q - l.ant : null;
+      var cu = engInvCogsU({
+        sap: String(l.sap || '').trim(),
+        nome: l.nome
+      }); // e29: COGS do Banco de Dados
       return engH("tr", {
         key: l.k,
         className: q == null ? 'ei-vazia' : undefined
@@ -638,7 +642,11 @@
         })
       })), engH("td", {
         className: 'ec-num' + (dif ? dif < 0 ? ' ei-menos' : ' ei-mais' : '')
-      }, dif == null ? '' : dif === 0 ? '=' : (dif > 0 ? '+' : '') + fmtNum(dif)), engH("td", null, engH("button", {
+      }, dif == null ? '' : dif === 0 ? '=' : (dif > 0 ? '+' : '') + fmtNum(dif)), engH("td", {
+        className: "ec-num ei-cogs-u"
+      }, cu != null ? fmtPUSD(cu) : '—'), engH("td", {
+        className: "ec-num ei-cogs-t"
+      }, cu != null && q != null ? fmtUSD(q * cu) : '—'), engH("td", null, engH("button", {
         className: "btn-o ei-tirar",
         title: "Tirar o produto da contagem",
         style: {
@@ -652,9 +660,21 @@
         }))
       }, "\xD7")));
     }), !ed.linhas.length && engH("tr", null, engH("td", {
-      colSpan: 7,
+      colSpan: 9,
       className: "ec-vazio"
-    }, "Nenhum produto. Use “＋ Produto”, “⇩ Produtos previstos nas operações” ou “⬆ Carregar planilha”."))))), engH("div", {
+    }, "Nenhum produto. Use “＋ Produto”, “⇩ Produtos previstos nas operações” ou “⬆ Carregar planilha”."))), ed.linhas.length > 0 && engH("tfoot", null, engH("tr", {
+      className: "ei-ed-valor"
+    }, engH("td", {
+      colSpan: 7
+    }, engH("b", null, "Valor a bordo (US$)")), engH("td", {
+      className: "ec-num ei-ed-total"
+    }, engH("b", null, fmtUSD(engInvValor({
+      itens: ed.linhas.filter(l => String(l.qtd).trim()).map(l => ({
+        sap: String(l.sap || '').trim(),
+        nome: l.nome,
+        qtd: engNum(l.qtd)
+      }))
+    }).u))), engH("td", null))))), engH("div", {
       className: "ec-foot"
     }, falta.length ? engH("span", {
       className: "ho-pend"
@@ -680,6 +700,70 @@
     }, "Salvar contagem"))));
   };
 
+  /* e29 (pedido do Hugo, 03/12/2026): COGS dos materiais a bordo (o do Banco de Dados, US$) e o valor do inventário */
+  var engInvCogsU = i => {
+    var C = engRcCache;
+    if (!C.idx) C.idx = engCogsIdx();
+    var c = engCogsDe(C.idx, {
+      sap: i.sap,
+      name: i.nome
+    });
+    return c ? engNum(c.usd) : null;
+  };
+  var engInvValor = c => (c && c.itens || []).reduce((a, i) => {
+    var q = Number(i.qtd) || 0,
+      u = engInvCogsU(i);
+    if (u != null) a.u += q * u;else if (q) a.sem++;
+    return a;
+  }, {
+    u: 0,
+    sem: 0
+  });
+  /* e29/g28: as contagens das sondas dos contratos, com o COGS (US$) de cada produto e o valor da contagem, vão no pacote
+     dos Indicadores (gráficos de inventário). Cada contagem leva os contratos (do pacote) a que a sonda pertence. */
+  var engInvPacote = cts => {
+    var rigs = new Map();
+    var add = (rid, ctId) => {
+      if (!rid) return;
+      var m = rigs.get(rid) || {
+        r: (db.rigs || []).find(x => x.id === rid) || null,
+        cts: []
+      };
+      if (ctId && m.cts.indexOf(ctId) < 0) m.cts.push(ctId);
+      rigs.set(rid, m);
+    };
+    cts.forEach(ct => engInvRigsDoCt(ct).forEach(r => add(r.id, ct.id)));
+    engInvTodas().forEach(c => {
+      if (c && c.ctId && cts.some(ct => ct.id === c.ctId)) add(c.rigId, c.ctId);
+    });
+    var out = [];
+    rigs.forEach((m, rid) => engInvDaSonda(rid).forEach(c => {
+      var v = engInvValor(c);
+      out.push({
+        id: c.id,
+        rigId: rid,
+        sonda: (m.r ? rigFmt(m.r) : '') || c.sonda || '',
+        contratos: m.cts.slice(),
+        data: c.data || '',
+        por: c.por || '',
+        itens: (c.itens || []).filter(i => Number(i.qtd)).map(i => ({
+          sap: i.sap || '',
+          nome: i.nome || '',
+          unid: i.unid || '',
+          qtd: Number(i.qtd) || 0,
+          cogsUsd: engInvCogsU(i)
+        })),
+        valorUsd: engR4(v.u),
+        semCogs: v.sem
+      });
+    }));
+    return out;
+  };
+  window.engInvValorAtual = () => (db.rigs || []).map(r => ({
+    rig: r.id,
+    c: engInvUltimo(r.id)
+  })).filter(x => x.c).reduce((a, x) => a + engInvValor(x.c).u, 0); // para os testes
+
   /* ---------------- aba "Inventário das sondas" ---------------- */
   var renderEngInventario = () => {
     var rigs = engInvRigsVisao();
@@ -704,6 +788,7 @@
         q: {}
       };
       p.q[x.r.id] = (p.q[x.r.id] || 0) + (Number(i.qtd) || 0);
+      if (p.u === undefined) p.u = engInvCogsU(i); // e29: COGS unit. (US$)
       prod.set(i.sap, p);
     }));
     var qb = normNome(engInv.busca);
@@ -722,7 +807,7 @@
       }
     }, "Invent\xE1rio real dos produtos qu\xEDmicos a bordo de cada sonda", ctSel ? ' do contrato ' + ctSel.name : ' dos contratos', ". Cada contagem fica guardada com a data e o respons\xE1vel; a mais recente \xE9 o invent\xE1rio atual. O Painel de Compras usa esse invent\xE1rio (no lugar da aba DAR do Forecast) pelo arquivo de “⬇ Exportar planilhas”."), engH("div", {
       className: "ec-kpis"
-    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), 'na última contagem de cada sonda', 'ei-kpi-prod')), engH("div", {
+    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), 'na última contagem de cada sonda', 'ei-kpi-prod'), engKpi('Valor a bordo (US$)', fmtUSD(ults.reduce((a, x) => a + (x.c ? engInvValor(x.c).u : 0), 0)), 'última contagem × COGS do Banco de Dados', 'ei-kpi-valor')), engH("div", {
       className: "ec-bar"
     }, engH("select", {
       className: "sel ei-outra",
@@ -769,7 +854,13 @@
         className: "ei-card-l"
       }, engH("span", {
         className: "ec-sem"
-      }, "sem contagem")), engH("div", {
+      }, "sem contagem")), c && (() => {
+        var v = engInvValor(c);
+        return engH("div", {
+          className: "ei-card-v",
+          title: 'Quantidade a bordo × COGS (US$) do Banco de Dados, na última contagem'
+        }, engH("span", null, "Invent\xE1rio a bordo"), engH("b", null, fmtUSD(v.u)), v.sem ? engH("em", null, v.sem + ' produto(s) sem COGS') : null);
+      })(), engH("div", {
         className: "ei-card-b"
       }, engH("button", {
         className: "btn-r ei-nova",
@@ -822,12 +913,17 @@
       }
     }), engH("button", {
       className: "btn-o",
-      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['SAP', 'Produto', 'Unidade', ...comCont.map(x => engRigCod(x.r)), 'Total'], ['', '', 'Data da contagem', ...comCont.map(x => fmtD(x.c.data)), ''], ...linhas.map(p => [p.sap, p.nome, p.unid, ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0)])], [12, 40, 12, ...comCont.map(() => 12), 12]]])
+      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['SAP', 'Produto', 'Unidade', 'COGS unit. US$', ...comCont.map(x => engRigCod(x.r)), 'Total', 'Total US$'], ['', '', 'Data da contagem', '', ...comCont.map(x => fmtD(x.c.data)), '', ''], ...linhas.map(p => {
+        var t = comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0);
+        return [p.sap, p.nome, p.unid, p.u != null ? p.u : '', ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), t, p.u != null ? engR4(t * p.u) : ''];
+      }), ['', 'Valor a bordo (US$)', '', '', ...comCont.map(x => engR4(engInvValor(x.c).u)), '', engR4(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))]], [12, 40, 12, 12, ...comCont.map(() => 12), 12, 14]]])
     }, "⬇ Excel desta tabela")), engH("div", {
       className: "tbl-scroll ec-mat-wrap ei-mat-wrap"
     }, engH("table", {
       className: "db-table ei-mat"
-    }, engH("thead", null, engH("tr", null, engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), comCont.map(x => engH("th", {
+    }, engH("thead", null, engH("tr", null, engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), engH("th", {
+      className: "ec-num"
+    }, "COGS unit. US$"), comCont.map(x => engH("th", {
       key: x.r.id,
       className: "ec-num",
       title: 'Contagem de ' + fmtD(x.c.data)
@@ -835,17 +931,32 @@
       className: "ei-th-data"
     }, fmtD(x.c.data)))), engH("th", {
       className: "ec-num"
-    }, "Total"))), engH("tbody", null, linhas.map(p => engH("tr", {
+    }, "Total"), engH("th", {
+      className: "ec-num"
+    }, "Total US$"))), engH("tbody", null, linhas.map(p => engH("tr", {
       key: p.sap
-    }, engH("td", null, p.sap), engH("td", null, p.nome), engH("td", null, p.unid), comCont.map(x => engH("td", {
+    }, engH("td", null, p.sap), engH("td", null, p.nome), engH("td", null, p.unid), engH("td", {
+      className: "ec-num"
+    }, p.u != null ? fmtPUSD(p.u) : '—'), comCont.map(x => engH("td", {
       key: x.r.id,
       className: "ec-num"
     }, p.q[x.r.id] != null ? fmtNum(p.q[x.r.id]) : '')), engH("td", {
       className: "ec-num"
-    }, engH("b", null, fmtNum(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0)))))), !linhas.length && engH("tr", null, engH("td", {
-      colSpan: comCont.length + 4,
+    }, engH("b", null, fmtNum(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0)))), engH("td", {
+      className: "ec-num ei-tot-usd"
+    }, p.u != null ? fmtUSD(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0) * p.u) : '—'))), !linhas.length && engH("tr", null, engH("td", {
+      colSpan: comCont.length + 6,
       className: "ec-vazio"
-    }, "Nenhum produto com esse filtro.")))))));
+    }, "Nenhum produto com esse filtro."))), engH("tfoot", null, engH("tr", {
+      className: "ei-mat-valor"
+    }, engH("td", {
+      colSpan: 4
+    }, engH("b", null, "Valor a bordo (US$)")), comCont.map(x => engH("td", {
+      key: x.r.id,
+      className: "ec-num"
+    }, engH("b", null, fmtUSD(engInvValor(x.c).u)))), engH("td", null), engH("td", {
+      className: "ec-num ei-tot-geral"
+    }, engH("b", null, fmtUSD(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))))))))));
   };
 
   /* ---------------- exportações separadas (.xlsx) ---------------- */

@@ -253,7 +253,7 @@
       }
       if (/^\d+\.0+$/.test(sap)) sap = sap.replace(/\.0+$/, '');
       var rv = (raw[i] || [])[m.usd];
-      var usd = typeof rv === 'number' ? rv : engNum(t(m.usd));
+      var usd = typeof rv === 'number' ? rv : engNumBR(t(m.usd)); // e29: texto de planilha
       var o = {
         sap,
         nome,

@@ -1,6 +1,6 @@
 // Teste de ponta a ponta Engenharia → arquivo do gerencial → EARL Gerencial.
 // Uso: node gerencial/tests/e2e_gerencial.js [EARL_Engenharia.html] [EARL_Gerencial.html] [pasta das telas]
-const {abrir} = require('../../engenharia/tests/harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('../../engenharia/tests/harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -210,7 +210,7 @@ async function arquivoGerencial(page, nome, arq) {
   conf(await p.locator('.t-ops tbody tr').count() === 1, 'busca nas operações');
   await p.fill('[data-f="busca"]', '');
   console.log('Filtros');
-  await p.selectOption('[data-f="contrato"]', {label: 'PBR Land'});
+  await filtroTopo(p, 'contrato', 'PBR Land');
   conf(await txt(p, '.k-rec-usd b') === 'US$ 100,00', 'filtro por contrato');
   await p.click('[data-a="limparf"]');
   conf(await p.locator('input[type="month"]').count() === 0 && await p.locator('.mes-box').count() === 1 && /Ano todo/.test(await txt(p, '.mes-box')), 'período: uma caixa só (“Ano todo”), sem as caixas “de” e “até”');
@@ -304,7 +304,7 @@ async function arquivoGerencial(page, nome, arq) {
     await q.waitForSelector(RC + ' .emp-svg');
     conf(await q.locator(RC + ' [data-emplin="linear"].on').count() === 1 && (await chips())[2].includes('(off)'), 'o tipo de linha e o que ficou escondido ficam guardados');
     await q.click(RC + ' .emp-todos');
-    await q.selectOption('[data-f="cliente"]', 'Shell');
+    await filtroTopo(q, 'cliente', 'Shell');
     await q.waitForSelector(RC + ' .emp-svg');
     conf((await q.$$eval(RC + ' .emp-seg', l => l.map(p => p.getAttribute('fill')))).every(x => x === '#43494E') && (await chips()).length === 1, 'com o filtro de cliente, o Shell continua com a mesma cor');
     conf(V.errs.length === 0, 'gráfico de receita por contrato: nenhum erro', V.errs.slice(0, 3));

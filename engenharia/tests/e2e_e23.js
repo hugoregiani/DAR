@@ -83,8 +83,11 @@ const abrirSh = async p => { await p.click('.eng-tools .eng-compartilhar'); awai
     await pc.close();
   }
   if (!base) { // sem arquivo de contrato: dois contratos simples
-    base = await dbAqui(p);
+    // o arquivo novo só grava o banco na 1ª alteração: sem ele, o banco que o app montou (loadDB)
+    base = await dbAqui(p) || await p.evaluate(() => loadDB());
     const rig = (base.rigs || [])[0] || {id: 'r1', name: 'NS-99'};
+    // os contratos de exemplo do arquivo vão para a lista dos apagados (senão a migração os traz de volta na cópia)
+    base.ctApagados = (base.ctApagados || []).concat((base.contratos || []).map(c => ({id: c.id, numero: c.numero || '', nome: c.name || '', em: '2026-11-27T12:00:00.000Z', operacoes: 0, arquivado: true})));
     base.contratos = [{id: 'cA', name: 'Contrato Alfa', clientName: 'Cliente Ação', moeda: 'USD', itens: []}, {id: 'cB', name: 'Contrato Beta', clientName: 'Petróleo Sul', moeda: 'USD', itens: []}];
     base.plannedJobs = [1, 2, 3].map(i => ({id: 'j' + i, rigId: rig.id, contratoId: i < 3 ? 'cA' : 'cB', well: 'POCO-' + i, date: '2026-12-0' + i, opType: 'Abandono', status: 'planned'}));
   }

@@ -3,7 +3,7 @@
 // as operações). Sai o botão "Arquivo do gerencial": cada pessoa usa "⬇ Exportar dados" e o Hugo importa todos os
 // contratos no arquivo dele ("⬆ Importar dados") e vê os indicadores de todos de uma vez.
 // Uso: node tests/e2e_e16.js [EARL_Engenharia.html]
-const {abrir, exportarDados} = require('./harness');
+const {abrir, exportarDados, filtroTopo, valorTopo, opcoesTopo} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const {chromium} = require('playwright');
 const fs = require('fs');
@@ -127,15 +127,15 @@ const importar = async (p, arq) => {
   fg = await frame(ph);
   r = await anosIguais(fg, P);
   conf(!r.dif.length, 'aba Indicadores: a receita de cada ano soma todos os contratos importados', r.dif);
-  const opCt = await fg.$$eval('[data-f="contrato"] option', l => l.map(o => o.textContent).filter(t => !/^Todos/.test(t)).sort());
+  const opCt = (await opcoesTopo(fg, 'contrato')).map(o => o.t).sort();
   conf(esperados.every(n => opCt.some(t => t.indexOf(n) >= 0)), 'filtro Contrato com os 5 contratos', opCt);
-  const ana = await fg.locator('[data-f="contrato"] option', {hasText: 'Contrato da Ana'}).getAttribute('value');
-  await fg.selectOption('[data-f="contrato"]', ana);
+  const ana = (await opcoesTopo(fg, 'contrato')).find(o => o.t.includes('Contrato da Ana')).v;
+  await filtroTopo(fg, 'contrato', ana);
   const anosAna = await fg.$$eval('[data-f="ano"] option', l => l.map(o => o.value).filter(Boolean));
   let sAna = 0;
   for (const a of anosAna) { await fg.selectOption('[data-f="ano"]', a); sAna += valor(await fg.textContent('.k-rec-usd b')); }
   conf(perto(sAna, P.ct['Contrato da Ana'], 0.1), 'filtrando o contrato da Ana: a receita é a do contrato dela (US$ ' + P.ct['Contrato da Ana'].toFixed(2) + ')', sAna);
-  await fg.selectOption('[data-f="contrato"]', '');
+  await filtroTopo(fg, 'contrato', '');
   await fg.click('.tab[data-tab="contratos"]');
   await ph.waitForTimeout(400);
   const porCt = await fg.innerText('#app');

@@ -4,7 +4,7 @@
 // consulta; que não mexe nos dados guardados de quem abre; "só os contratos do filtro"; o .zip; o e-mail (.eml) com o
 // anexo; e que a versão compartilhada pode ser compartilhada de novo.
 // Uso: node gerencial/tests/e2e_compartilhar.js [EARL_Gerencial.html] [pasta das telas]
-const {abrir} = require('../../engenharia/tests/harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('../../engenharia/tests/harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -126,7 +126,7 @@ const foto0 = page => page.evaluate(() => ({
   conf(meus.pac === 2 && meus.regs === 2 && await p.locator('.bar [data-a="arq"]').count() === 1, 'abrir o compartilhado não mexe nos arquivos e registros guardados no Gerencial', meus);
 
   console.log('Só os contratos do filtro, .zip e e-mail');
-  await p.selectOption('[data-f="cliente"]', 'Shell');
+  await filtroTopo(p, 'cliente', 'Shell');
   const origShell = await foto0(p);
   await p.click('.bar [data-a="shAbrir"]');
   conf(!(await p.isDisabled('#dlg .sh-filtro')) && /Levar só os contratos do filtro atual \(cliente Shell\)/.test(await txt(p, '#dlg')), 'com um cliente escolhido, dá para levar só os contratos dele');
@@ -139,7 +139,7 @@ const foto0 = page => page.evaluate(() => ({
   conf(dS.cts.join() === 'Contrato Shell' && dS.regs.join() === 'Contrato Shell,Contrato Shell' && /só cliente Shell/.test(await txt(RS.page, '.sh-faixa')), 'o arquivo só tem o contrato da Shell (também nos registros)', dS);
   conf(JSON.stringify((await foto0(RS.page)).kpi) === JSON.stringify(origShell.kpi), 'mesmos números da Shell', {o: origShell.kpi});
   await RS.browser.close();
-  await p.selectOption('[data-f="cliente"]', '');
+  await filtroTopo(p, 'cliente', '');
   await p.click('.bar [data-a="shAbrir"]');
   const Z = await baixar(p, '#dlg [data-a="shZip"]');
   const zipInfo = await p.evaluate(async b => { const z = await JSZip.loadAsync(b, {base64: true}); const n = Object.keys(z.files); return {n, tam: (await z.files[n[0]].async('string')).length}; }, fs.readFileSync(Z.path).toString('base64'));

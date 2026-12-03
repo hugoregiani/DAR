@@ -44,4 +44,39 @@ async function baixarVarios(p, acao, n, dir) {
   for (const x of l) { const f = path.join(dir, x.suggestedFilename()); await x.saveAs(f); out.push(f); }
   return out;
 }
-module.exports = {abrir, exportarDados, baixarVarios};
+// e29/g28: filtros de lista com busca e caixinhas.
+// Forecast (barra do contrato: Sonda, Tipo, Status, Contrato, Base, Cliente): o MultiSel do EARL.
+function msel(p, rotulo) { return p.locator('.toolbar .msel', {has: p.locator('.msel-b', {hasText: rotulo})}).first(); }
+async function mselAbrir(p, rotulo) { const m = msel(p, rotulo); if (!(await m.locator('.msel-p').count())) await m.locator('.msel-b').click(); return m; }
+async function mselFechar(m) { if (await m.locator('.msel-p').count()) await m.locator('.msel-f .btn-r').click(); }
+// marca só as opções com estes textos (exatos); [] = todos
+async function mselEscolher(p, rotulo, textos) {
+  const m = await mselAbrir(p, rotulo);
+  await m.locator('.msel-f .btn-o').click(); // Limpar
+  for (const t of textos || []) await m.locator('.msel-l label', {has: p.locator('span', {hasText: new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')})}).first().locator('input').check();
+  await mselFechar(m);
+}
+async function mselOpcoes(p, rotulo) { const m = await mselAbrir(p, rotulo); const l = await m.locator('.msel-l label span').allTextContents(); await mselFechar(m); return l; }
+async function mselValor(p, rotulo) { const m = await mselAbrir(p, rotulo); const l = await m.locator('.msel-l label.on span').allTextContents(); await mselFechar(m); return l; }
+// Gerencial (Cliente, Contrato, Região, Tipo de contrato): botão [data-mf] e o painel #tfPop. v = valor (id do contrato)
+// ou o texto; '' = todos.
+async function filtroTopo(f, k, v) {
+  await f.click('[data-mf="' + k + '"]');
+  await f.waitForSelector('#tfPop');
+  if (v === '' || v == null) { await f.click('#tfPop [data-tfa="limpar"]'); }
+  else {
+    let it = f.locator('#tfPop .tf-it[data-v="' + String(v).replace(/"/g, '\\"') + '"]');
+    if (!(await it.count())) it = f.locator('#tfPop .tf-it', {has: f.locator('.tf-v', {hasText: new RegExp('^' + String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')})});
+    await it.first().locator('.tf-so').click();
+  }
+  await f.waitForTimeout(250);
+}
+async function valorTopo(f, k) { return (await f.getAttribute('[data-mf="' + k + '"]', 'data-val')) || ''; }
+async function opcoesTopo(f, k) {
+  await f.click('[data-mf="' + k + '"]');
+  await f.waitForSelector('#tfPop');
+  const l = await f.$$eval('#tfPop .tf-it', is => is.map(i => ({v: i.dataset.v, t: i.querySelector('.tf-v').textContent})));
+  await f.click('#tfPop [data-tfa="cancelar"]');
+  return l;
+}
+module.exports = {abrir, exportarDados, baixarVarios, msel, mselEscolher, mselOpcoes, mselValor, filtroTopo, valorTopo, opcoesTopo};

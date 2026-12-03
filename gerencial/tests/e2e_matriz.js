@@ -4,7 +4,7 @@
 // lugar dos meses. Arquivos sintéticos (2 engenheiros, 4 clientes, dez/2025 a fev/2027, realizadas e previstas,
 // risco 0/50/100%, itens PPU); cada célula é conferida contra uma conta feita aqui.
 // Uso: node gerencial/tests/e2e_matriz.js [EARL_Gerencial.html] [pasta das telas]
-const {abrir} = require('../../engenharia/tests/harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('../../engenharia/tests/harness');
 const fs = require('fs');
 const path = require('path');
 const GER = process.argv[2] || path.join(__dirname, '..', 'EARL_Gerencial.html');
@@ -126,7 +126,7 @@ const h2txt = M => M.h2.map(h => h.t);
   await page.evaluate(() => { const m = document.getElementById('msg'); if (m) m.remove(); });
 
   console.log('Tela: a matriz no lugar da tabela, sem aba nova; 5 cartões do mesmo tamanho');
-  conf((await page.textContent('#ver')).includes('g27'), 'versão g27');
+  conf((await page.textContent('#ver')).includes('g28'), 'versão g28');
   const abas = await page.$$eval('.tab', l => l.map(b => b.textContent.trim()));
   conf(abas[0] === 'Receita e COGS' && abas[1] === 'Gráficos' && abas[2] === 'Comparar registros (0)' && abas[3] === 'Contratos' && !abas.some(a => /matriz/i.test(a)), 'sem aba separada: a matriz fica na aba "Receita e COGS" (g25: antes "Receita e margem"; depois dela, a aba "Gráficos")', abas);
   conf(await page.locator('.tab.on[data-tab="receita"] ').count() === 1 && await page.locator('.t-mx').count() === 1 && await page.locator('.t-dd').count() === 0, 'a matriz substitui a tabela "Receita e COGS"');
@@ -256,9 +256,9 @@ const h2txt = M => M.h2.map(h => h.t);
   conf(!(await page.locator('.mes-pop').count()) && (await page.textContent('.mes-box')).includes('mar/2026'), 'só um clique e clique fora: fica um mês só (mar/2026)', await page.textContent('.mes-box'));
   await page.click('.mes-box'); await page.keyboard.press('Escape');
   conf(!(await page.locator('.mes-pop').count()), 'Esc fecha a caixa');
-  await page.selectOption('[data-f="cliente"]', 'Baker');
+  await filtroTopo(page, 'cliente', 'Baker');
   await page.click('[data-a="limparf"]');
-  conf(await page.inputValue('[data-f="ano"]') === '2026' && await page.inputValue('[data-f="cliente"]') === '' && (await page.textContent('.mes-box')).includes('Ano todo'), '"Limpar filtros" limpa quarto, meses e cliente; o ano fica');
+  conf(await page.inputValue('[data-f="ano"]') === '2026' && await valorTopo(page, 'cliente') === '' && (await page.textContent('.mes-box')).includes('Ano todo'), '"Limpar filtros" limpa quarto, meses e cliente; o ano fica');
 
   console.log('Abrir e fechar, até o item PPU');
   await page.click('.t-mx tr.mx-n0[data-mx="/Petrobras"]');

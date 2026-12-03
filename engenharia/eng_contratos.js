@@ -10,17 +10,25 @@
     ate: ''
   });
   var engImpRef = useRef(null);
-  var engNum = v => {
+  /* e29 (Hugo, 03/12/2026: "ao adicionar uma terceira casa decimal no COGS, o app entende que é um número inteiro,
+     multiplicando por 1000"): o que se DIGITA com um ponto só é decimal ("4.215" = 4,215; o teclado numérico e os
+     campos numéricos do navegador usam o ponto). Antes, ponto + 3 casas era lido como milhar ("4.215" = 4215).
+     Vírgula continua decimal ("4,215"); com ponto e vírgula vale o padrão brasileiro ("1.234,56") ou o americano
+     ("1,234.56"); dois ou mais pontos = milhar ("1.234.567"). Texto de planilha usa engNumBR (abaixo). */
+  var engNumLer = (v, br) => {
     if (v == null || v === '') return null;
     if (typeof v === 'number') return isFinite(v) ? v : null;
     var s = String(v).replace(/[^\d,.\-]/g, '');
     if (!s || s === '-') return null;
     var c = s.lastIndexOf(','),
       p = s.lastIndexOf('.');
-    if (c >= 0 && p >= 0) s = c > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');else if (c >= 0) s = (s.match(/,/g) || []).length > 1 ? s.replace(/,/g, '') : s.replace(',', '.');else if ((s.match(/\./g) || []).length > 1 || /^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) s = s.replace(/\./g, '');
+    if (c >= 0 && p >= 0) s = c > p ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');else if (c >= 0) s = (s.match(/,/g) || []).length > 1 ? s.replace(/,/g, '') : s.replace(',', '.');else if ((s.match(/\./g) || []).length > 1 || br && /^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) s = s.replace(/\./g, '');
     var n = parseFloat(s);
     return isFinite(n) ? n : null;
   };
+  var engNum = v => engNumLer(v, false);
+  /* texto vindo de planilha (Excel em português): "1.000" = mil, como o próprio Excel entende */
+  var engNumBR = v => engNumLer(v, true);
   var engNumTxt = v => v == null || v === '' ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
   var engMoeda = (pref, min, max) => v => v == null || !isFinite(v) ? '—' : pref + ' ' + Number(v).toLocaleString('pt-BR', {
     minimumFractionDigits: min,
@@ -137,6 +145,12 @@
     (lista || []).forEach(m => {
       var q = engNum(m.qty != null ? m.qty : m.qtd) || 0;
       if (!q) return;
+      // e29: COGS final da linha informado na conclusão (US$) vale no lugar de quantidade × COGS unitário
+      var ov = m.usdTot != null && m.usdTot !== '' ? engNum(m.usdTot) : null;
+      if (ov != null) {
+        u += ov;
+        return;
+      }
       var c = engCogsDe(idx, m);
       var cu = c ? engNum(c.usd) : null,
         cb = c ? engNum(c.brl) : null;
@@ -242,10 +256,15 @@
     var hd = (c.pes || []).reduce((a, p) => a + (Number(p.hd) || 0), 0);
     return engH("div", {
       className: "hm-banner ec-banner"
-    }, engH("div", null, engH("b", null, 'Σ Consumo da operação lançado'), engH("span", null, ['serviço em ' + fmtD(c.data || pj.date), v.n + ' item(ns) PPU · ' + fmtBRL(v.vB) + ' · ' + fmtUSD(v.vU), (c.quim || []).length ? c.quim.length + ' química(s)' : '', (c.cas || []).length ? c.cas.length + ' casing' : '', hd ? fmtNum(hd) + ' homem-dia' : ''].filter(Boolean).join(' · '))), engH("button", {
-      className: "btn-o",
-      onClick: () => abrirEngCons(pj)
-    }, "Editar consumo"));
+    }, engH("div", null, engH("b", null, 'Σ Consumo da operação lançado'), engH("span", null, ['serviço em ' + fmtD(c.data || pj.date), v.n + ' item(ns) PPU · ' + fmtBRL(v.vB) + ' · ' + fmtUSD(v.vU), (c.quim || []).length ? c.quim.length + ' química(s)' : '', (c.cas || []).length ? c.cas.length + ' casing' : '', hd ? fmtNum(hd) + ' homem-dia' : ''].filter(Boolean).join(' · ')), engH("em", {
+      className: "ec-banner-trava"
+    }, "\uD83D\uDD12 Opera\xE7\xE3o conclu\xEDda: a janela fica travada. Para alterar, use \u201C\u21BA Reabrir\u201D (o consumo lan\xE7ado fica guardado para concluir de novo).")), engH("button", {
+      className: "btn-o ec-banner-div",
+      onClick: () => setEngDiv({
+        pjId: pj.id,
+        so: true
+      })
+    }, "\u2696 Ver diverg\xEAncias")); // e29: a concluída não se edita (só reabrindo); o consumo se vê nas divergências
   };
 
   /* ---------------- planilha (Excel/CSV) ---------------- */
@@ -294,7 +313,7 @@
       var rt = rowsTxt[n] || r;
       var txt = k => k == null ? '' : String(rt[k] == null ? '' : rt[k]).trim();
       // números: o valor da célula quando é número; senão o texto, lido no padrão brasileiro
-      var num = k => k == null ? null : typeof r[k] === 'number' ? r[k] : engNum(rt[k]);
+      var num = k => k == null ? null : typeof r[k] === 'number' ? r[k] : engNumBR(rt[k]); // e29: texto de planilha
       var ref = txt(cols.ref);
       if (!ref) return;
       out.push({
@@ -1497,7 +1516,8 @@
       sap: x.sap || '',
       name: x.name || '',
       unit: x.unit || '',
-      qty: engNumTxt(x.qty)
+      qty: engNumTxt(x.qty),
+      usdTot: x.usdTot != null ? engNumTxt(x.usdTot) : '' // e29: COGS final informado
     })) : engUniq(prev, engKeyMat).map(x => ({
       sap: x.sap || '',
       name: x.name || x.sap || '',
@@ -1562,6 +1582,13 @@
       [campo]: x[campo].map(m => engKeyMat(m) === k ? {
         ...m,
         qty: v
+      } : m)
+    }));
+    var setMtot = (campo, k, v) => setEngCons(x => ({
+      ...x,
+      [campo]: x[campo].map(m => engKeyMat(m) === k ? {
+        ...m,
+        usdTot: v
       } : m)
     }));
     var setPe = (f, patch) => setEngCons(x => ({
@@ -1696,12 +1723,17 @@
         unit: r.it.unit || '',
         qty: r.q
       }));
-      var mats = campo => engCons[campo].filter(m => engNum(m.qty) > 0).map(m => ({
-        sap: m.sap || '',
-        name: m.name || '',
-        unit: m.unit || '',
-        qty: engNum(m.qty)
-      }));
+      var mats = campo => engCons[campo].filter(m => engNum(m.qty) > 0).map(m => {
+        var o = {
+          sap: m.sap || '',
+          name: m.name || '',
+          unit: m.unit || '',
+          qty: engNum(m.qty)
+        };
+        var ov = m.usdTot != null && m.usdTot !== '' ? engNum(m.usdTot) : null;
+        if (ov != null) o.usdTot = ov; // e29: COGS final informado (US$)
+        return o;
+      });
       var pes = pesRows.filter(r => r.n > 0).map(r => ({
         funcao: r.p.funcao,
         pessoas: r.n,
@@ -1733,13 +1765,15 @@
           sap: m.sap || '',
           name: m.name || '',
           unit: m.unit || '',
-          qty: m.qty || ''
+          qty: m.qty || '',
+          usdTot: m.usdTot || ''
         })),
         cas: engCons.cas.map(m => ({
           sap: m.sap || '',
           name: m.name || '',
           unit: m.unit || '',
-          qty: m.qty || ''
+          qty: m.qty || '',
+          usdTot: m.usdTot || ''
         })),
         pes: engCons.pes.map(p => ({
           funcao: p.funcao,
@@ -1795,8 +1829,9 @@
         var c = engCogsDe(cIdx, m);
         var cu = c ? engNum(c.usd) : null,
           cb = c ? engNum(c.brl) : null,
-          q = engNum(m.qty) || 0;
-        if (cu != null) a.u += q * cu;else if (cb != null) a.b += q * cb;else if (q) a.sem++;
+          q = engNum(m.qty) || 0,
+          ov = m.usdTot != null && m.usdTot !== '' ? engNum(m.usdTot) : null;
+        if (q && ov != null) a.u += ov;else if (cu != null) a.u += q * cu;else if (cb != null) a.b += q * cb;else if (q) a.sem++;
         return a;
       }, {
         u: 0,
@@ -1844,13 +1879,30 @@
           var cu = c ? engNum(c.usd) : null,
             cb = c ? engNum(c.brl) : null,
             q = engNum(m.qty) || 0;
+          // e29 (pedido do Hugo): o valor final do COGS (US$) pode ser sobrescrito; em branco = quantidade × COGS unitário
+          var auto = cu != null ? q * cu : null;
+          var man = m.usdTot != null && String(m.usdTot).trim() !== '';
           return [engH("td", {
             key: 'cu',
             className: "ec-num"
           }, cu != null ? fmtPUSD(cu) : cb != null ? fmtPBRL(cb) : '—'), engH("td", {
             key: 'ct',
-            className: "ec-num"
-          }, cu != null ? fmtUSD(q * cu) : cb != null ? fmtBRL(q * cb) : '—')];
+            className: 'ec-num ec-cogs-tot-td' + (man ? ' manual' : '')
+          }, engH("div", {
+            className: "ec-cogs-tot-w"
+          }, engH("input", {
+            className: 'ipt ec-in ec-cogs-tot ec-cogs-tot-' + campo,
+            inputMode: "decimal",
+            value: man ? m.usdTot : '',
+            placeholder: auto != null ? fmtUSD(auto) : cb != null ? fmtBRL(q * cb) : '—',
+            title: "COGS final da linha em US$. Em branco = quantidade \xD7 COGS unit\xE1rio; digite para sobrescrever o valor.",
+            onChange: e => setMtot(campo, k, e.target.value)
+          }), man && engH("button", {
+            type: "button",
+            className: "btn-o hm-x ec-cogs-reset",
+            title: "Voltar ao calculado (quantidade \xD7 COGS unit\xE1rio)",
+            onClick: () => setMtot(campo, k, '')
+          }, "\u21BA")))];
         })(), engH("td", null, engH("button", {
           className: "btn-o hm-x",
           title: "Tirar a linha",
@@ -2930,6 +2982,13 @@
         cogsUsd: c ? engNum(c.usd) : null,
         cogsBrl: c ? engNum(c.brl) : null
       };
+      // e29: COGS final informado na conclusão: o unitário da linha passa a ser valor ÷ quantidade
+      var ov = m.usdTot != null && m.usdTot !== '' ? engNum(m.usdTot) : null;
+      if (ov != null && o.qtd > 0) {
+        o.cogsUsd = engR4(ov / o.qtd);
+        o.cogsBrl = null;
+        o.cogsManual = true;
+      }
       if (prev && engRiscoItem(m) > 0) o.risco = engRiscoItem(m);
       return o;
     }).filter(m => m.qtd > 0);
@@ -3098,7 +3157,8 @@
       geradoEm: new Date().toISOString(),
       por: nome || (db.hoMail || {}).nome || '',
       contratos,
-      operacoes
+      operacoes,
+      inventario: engInvPacote(cts) // e29/g28: contagens das sondas com o valor em US$
     };
   };
   var abrirEngGer = () => {

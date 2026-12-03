@@ -5,7 +5,7 @@
 // 3. cor das linhas de uma sonda no Gantt (clique no nome da sonda);
 // 4. receita e COGS (US$, valor cheio) de cada operação no Gantt, no Calendário e na Lista.
 // Uso: node tests/e2e_e17.js [EARL_Engenharia.html]
-const {abrir} = require('./harness');
+const {abrir, mselOpcoes} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const path = require('path');
 const ARQ = path.resolve(process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html'));
@@ -38,19 +38,20 @@ const corBarra = (p, id) => p.evaluate(i => { const b = document.querySelector('
   /* ---------------------------------------------------------------- 1. filtro de sonda */
   console.log('1. Filtro de sonda');
   await p.click('.eng2-card.eng2-hero');
-  await p.waitForSelector('.toolbar select.sel');
+  await p.waitForSelector('.toolbar .msel'); // e29: o filtro de sonda é uma lista com busca e caixinhas
   const totalRigs = await p.evaluate(() => loadDB().rigs.filter(r => r.active !== false).length);
   const comOps = await p.evaluate(() => { const d = loadDB(); const at = new Set(d.contratos.filter(c => !c.archived).map(c => c.id)); return [...new Set(d.plannedJobs.filter(j => j.rigId && at.has(j.contratoId)).map(j => j.rigId))].length; });
-  const op1 = await p.$$eval('.toolbar select.sel', l => [...l[0].options].slice(1).map(o => o.value));
+  const op1 = await mselOpcoes(p, 'Sonda');
   conf(op1.length === comOps && op1.length < totalRigs, 'Visão geral: só as ' + comOps + ' sondas com operação (eram ' + totalRigs + ' sondas no cadastro)', op1.length);
   await p.click('.ms-b:has-text("Contrato"), button:has-text("Contrato ▾"), .mf-b:has-text("Contrato")').catch(() => {});
   const viaCt = await p.evaluate(() => { const d = loadDB(); const ct = d.contratos.find(c => c.id === 'ct_demo_tk'); return [...new Set(d.plannedJobs.filter(j => j.contratoId === ct.id && j.rigId).map(j => j.rigId))]; });
   await p.keyboard.press('Escape');
   await p.click('.nav-back-btn');
   await p.click('.eng2-card:has-text("Takatsugu J")');
-  await p.waitForSelector('.toolbar select.sel');
-  const op2 = await p.$$eval('.toolbar select.sel', l => [...l[0].options].slice(1).map(o => o.value));
-  conf(JSON.stringify(op2.sort()) === JSON.stringify(viaCt.sort()), 'no contrato Takatsugu J: só as sondas das operações dele', {op2, viaCt});
+  await p.waitForSelector('.toolbar .msel');
+  const op2 = await mselOpcoes(p, 'Sonda');
+  const nomesCt = await p.evaluate(ids => { const d = loadDB(); return ids.map(id => { const r = d.rigs.find(x => x.id === id); return r.nomePetrobras || r.name; }); }, viaCt);
+  conf(op2.length === viaCt.length && nomesCt.every(n => op2.some(t => t.includes(n))), 'no contrato Takatsugu J: só as sondas das operações dele', {op2, nomesCt});
   await p.click('.nav-back-btn');
   await p.click('.eng2-card.eng2-hero');
   await p.waitForSelector('.eng-gj');

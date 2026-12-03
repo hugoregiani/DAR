@@ -792,9 +792,27 @@
       type: 'application/json'
     });
   };
-  var engExportar = (ids, gids) => {
+  var engExportar = (ids, gids, completo) => {
     try {
       var ativos = (db.contratos || []).filter(c => !c.archived);
+      /* e29 (pedido do Hugo, 03/12/2026): "exportar o arquivo completo com todos os grupos e contratos": um .json só,
+         EARL_FORECAST_COMPLETO_<data>.json, com todos os contratos ativos, as operações, o inventário e os grupos (cada
+         grupo com os nomes dos contratos dele); o importar recria os grupos */
+      if (completo) {
+        var q0 = engCarimboArq();
+        var grs0 = (engCardsCfg().grupos || []).map(g => ({
+          nome: g.nome,
+          contratos: (g.ctIds || []).map(id => ativos.find(c => c.id === id)).filter(Boolean).map(c => c.name)
+        })).filter(g => g.contratos.length);
+        forceDownload([engArqExport(engDbDosContratos(ativos), ativos, 'EARL_FORECAST_COMPLETO_' + q0 + '.json', {
+          completo: true,
+          grupos: grs0
+        })]);
+        var nOps0 = (db.plannedJobs || []).filter(j => ativos.some(c => pjDoContrato(j, c))).length;
+        setOkMsg('Arquivo completo exportado ✓ — ' + ativos.length + ' contrato(s), ' + nOps0 + ' operação(ões)' + (grs0.length ? ' e ' + grs0.length + ' grupo(s)' : '') + ', num arquivo só. No outro arquivo, “⬆ Importar dados” traz tudo (e recria os grupos).');
+        setTimeout(() => setOkMsg(''), 8000);
+        return;
+      }
       var sel = Array.isArray(ids) ? ativos.filter(c => ids.includes(c.id)) : ativos;
       var quando = engCarimboArq();
       // e22: e um arquivo por grupo marcado (todos os contratos do grupo juntos)
@@ -827,7 +845,8 @@
             dados,
             geradoEm: j && j.geradoEm || '',
             por: j && j.por || '',
-            grupo: j && j.grupo && j.grupo.nome ? j.grupo : null // e22: arquivo de um grupo de contratos
+            grupo: j && j.grupo && j.grupo.nome ? j.grupo : null, // e22: arquivo de um grupo de contratos
+            grupos: j && Array.isArray(j.grupos) ? j.grupos.filter(g => g && g.nome && Array.isArray(g.contratos)) : null // e29: arquivo completo
           });
         } catch (e) {
           res({
@@ -914,9 +933,16 @@
       });
       cur = r.db;
       // e22: arquivo de um grupo: o grupo (mesmo nome) passa a ter os contratos importados
-      if (a.grupo && a.grupo.nome) {
-        var nomesImp = (a.dados.contratos || []).filter(c => ids.includes(c.id)).map(c => engNormNome(c.name));
-        var dest = (cur.contratos || []).filter(c => !c.archived && nomesImp.includes(engNormNome(c.name))).map(c => c.id);
+      // e29: arquivo completo: cada grupo dele recebe os contratos importados que estão no grupo (pelo nome)
+      var nomesImp0 = (a.dados.contratos || []).filter(c => ids.includes(c.id)).map(c => engNormNome(c.name));
+      (a.grupos ? a.grupos.map(g => ({
+        nome: g.nome,
+        nomes: g.contratos.map(engNormNome).filter(n => nomesImp0.includes(n))
+      })) : a.grupo && a.grupo.nome ? [{
+        nome: a.grupo.nome,
+        nomes: nomesImp0
+      }] : []).forEach(gImp => {
+        var dest = (cur.contratos || []).filter(c => !c.archived && gImp.nomes.includes(engNormNome(c.name))).map(c => c.id);
         if (dest.length) {
           var cfg0 = cur.engCards && typeof cur.engCards === 'object' ? cur.engCards : {
             ordem: [],
@@ -926,10 +952,10 @@
             ...g,
             ctIds: (g.ctIds || []).filter(x => !dest.includes(x))
           }));
-          var g0 = grs.find(g => engNormNome(g.nome) === engNormNome(a.grupo.nome));
+          var g0 = grs.find(g => engNormNome(g.nome) === engNormNome(gImp.nome));
           if (g0) g0.ctIds = g0.ctIds.concat(dest);else grs.push({
             id: 'gr_' + uid(),
-            nome: a.grupo.nome,
+            nome: gImp.nome,
             ctIds: dest
           });
           cur = {
@@ -941,7 +967,7 @@
             }
           };
         }
-      }
+      });
       rel = rel.concat(r.rel.map(x => ({
         ...x,
         arquivo: a.nome

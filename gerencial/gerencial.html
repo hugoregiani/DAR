@@ -332,6 +332,11 @@ button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;align-items
 @media(max-width:760px){.qc i.qc-dica{display:none}}
 .qc.dest i.qc-dica,.qc.dest i.qc-f{color:rgba(255,255,255,.9)}
 .mes-f{position:relative}
+.mf-f{position:relative}
+.mf-box{border:1px solid var(--line-2);border-radius:10px;padding:7px 10px;background:#fff;min-width:150px;max-width:240px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.mf-box .mf-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mf-box.on{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.tf-vazio{color:var(--ink-3);font-size:12px;padding:6px}
 .q-box,.mes-box{border:1px solid var(--line-2);border-radius:10px;padding:7px 10px;background:#fff;min-width:170px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left}
 .q-box:hover,.mes-box:hover{border-color:var(--ink-3)}
 .mes-box:disabled{background:var(--soft);color:var(--ink-2);cursor:not-allowed}
@@ -426,7 +431,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
    Para cada contrato vale o arquivo mais novo. Tudo fica neste navegador (localStorage, prefixo earlger:). */
 (function () {
   'use strict';
-  var VERSAO = 'EARL Gerencial g27';
+  var VERSAO = 'EARL Gerencial g28';
   var CHAVE = 'earlger:pacotes_v1';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -443,7 +448,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   var hojeTxt = function () { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
   var r4 = function (v) { return Math.round(v * 10000) / 10000; };
 
-  var S = {pacotes: [], tab: 'receita', f: {ano: '', qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: '', contrato: '', regiao: '', tipo: '', busca: ''}, soComConsumo: true, msg: null, graf: true, mx: {abertos: {}, mostrar: 1}, mesPop: false, mesPasso: 0, qPop: false, qPasso: 0, mxVer: null, mxw: {}, gmet: 'ambos', regs: [], cmp: {base: null, sel: [], abertos: {}, mostrar: 1, soMud: false}, tf: {}};
+  var S = {pacotes: [], tab: 'receita', f: {ano: '', qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: [], contrato: [], regiao: [], tipo: [], busca: ''}, soComConsumo: true, msg: null, graf: true, mx: {abertos: {}, mostrar: 1}, mesPop: false, mesPasso: 0, qPop: false, qPasso: 0, mxVer: null, mxw: {}, gmet: 'ambos', regs: [], cmp: {base: null, sel: [], abertos: {}, mostrar: 1, soMud: false}, tf: {}};
   try { S.pacotes = JSON.parse(localStorage.getItem(CHAVE) || '[]') || []; } catch (e) { S.pacotes = []; }
   /* modo embutido: a seção "Receita e margem" dentro da página inicial do EARL Engenharia (iframe). Os dados vêm da
      Engenharia (window.parent.engGerDados()), nada de arquivos, registros nem abas; as preferências (gráfico etc.) ficam
@@ -460,10 +465,17 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   var COMPARTILHADO = !!(DADOS_EMB && DADOS_EMB.tipo === 'EARL-Gerencial-Compartilhado' && Array.isArray(DADOS_EMB.pacotes));
   /* g22 (pedido do Hugo, 27/11/2026): os filtros (do topo e das tabelas) ficam até a pessoa mudar — trocar de aba, ir aos
      Contratos e voltar, reabrir o arquivo. Na versão compartilhada valem os filtros que vieram nela. */
+  /* g28 (pedido do Hugo, 03/12/2026: "todos os filtros em drop list devem permitir a escrita e a seleção múltipla por
+     checkbox à esquerda da opção"): Cliente, Contrato, Região e Tipo de contrato são listas (vazia = todos). O ano continua
+     um só (a matriz e os meses/quartos são de um ano). */
+  var FM = ['cliente', 'contrato', 'regiao', 'tipo'];
+  var fLista = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x != null && x !== ''; }).map(String) : v != null && v !== '' ? [String(v)] : []; };
+  var fTem = function (l, v) { return !l || !l.length || l.indexOf(String(v)) >= 0; };
+  var fNorm = function () { FM.forEach(function (k) { S.f[k] = fLista(S.f[k]); }); };
   var guardarFiltros = function () { if (COMPARTILHADO) return; try { localStorage.setItem(CHV('filtros'), JSON.stringify(S.f)); localStorage.setItem(CHV('tf'), JSON.stringify(S.tf || {})); } catch (e) {} };
   if (!COMPARTILHADO) try {
     var f0 = JSON.parse(localStorage.getItem(CHV('filtros')) || 'null');
-    if (f0 && typeof f0 === 'object') Object.keys(S.f).forEach(function (k) { if (f0[k] != null && typeof f0[k] === typeof S.f[k]) S.f[k] = f0[k]; });
+    if (f0 && typeof f0 === 'object') Object.keys(S.f).forEach(function (k) { if (FM.indexOf(k) >= 0) S.f[k] = fLista(f0[k]); else if (f0[k] != null && typeof f0[k] === typeof S.f[k]) S.f[k] = f0[k]; });
     var tf0 = JSON.parse(localStorage.getItem(CHV('tf')) || 'null');
     if (tf0 && typeof tf0 === 'object' && !Array.isArray(tf0)) S.tf = tf0;
   } catch (e) {}
@@ -555,18 +567,54 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       var usados = ids.filter(function (id) { return porCt[id] && porCt[id].ip === ip; });
       return {usados: usados.length, total: ids.length};
     });
-    return {contratos: contratos, ops: ops, uso: uso};
+    // g28: contagens de inventário das sondas (vêm do Forecast, com o valor em US$); a do arquivo mais novo vale
+    var inv = {}, invG = {};
+    S.pacotes.forEach(function (p) {
+      var g = String(p.pac.geradoEm || '');
+      (Array.isArray(p.pac.inventario) ? p.pac.inventario : []).forEach(function (c) {
+        if (!c || !c.id) return;
+        var a = inv[c.id], cs = (a ? a.contratos : []).concat(c.contratos || []).filter(function (x, i, l) { return l.indexOf(x) === i; });
+        if (!a || g > invG[c.id]) { inv[c.id] = Object.assign({}, c); invG[c.id] = g; }
+        inv[c.id].contratos = cs;
+      });
+    });
+    return {contratos: contratos, ops: ops, uso: uso, inv: Object.keys(inv).map(function (k) { return inv[k]; })};
   };
   var filtrar = function (C, soAno) {
     var f = S.f;
     var ctOk = function (c) {
-      return (!f.cliente || c.cliente === f.cliente) && (!f.contrato || c.id === f.contrato) && (!f.regiao || c.regiao === f.regiao) && (!f.tipo || c.tipo === f.tipo);
+      return fTem(f.cliente, c.cliente) && fTem(f.contrato, c.id) && fTem(f.regiao, c.regiao) && fTem(f.tipo, c.tipo);
     };
     var cts = C.contratos.filter(ctOk);
     var ids = {}; cts.forEach(function (c) { ids[c.id] = 1; });
     var ops = C.ops.filter(function (o) { return ids[o.contratoId]; });
     var noPer = function (d) { return periodoOk(d, soAno); };
     return {cts: cts, ops: ops, noPer: noPer};
+  };
+  /* g28 (pedido do Hugo, 03/12/2026): inventário das sondas — as contagens dos contratos do filtro (cliente, contrato,
+     região, tipo); de cada sonda vale a última contagem até a data (quantidade × COGS em US$ do Banco de Dados) */
+  var COR_INV = '#43494E';
+  var ctsOkIds = function (C) {
+    var f = S.f, ok = {};
+    C.contratos.forEach(function (c) { if (fTem(f.cliente, c.cliente) && fTem(f.contrato, c.id) && fTem(f.regiao, c.regiao) && fTem(f.tipo, c.tipo)) ok[c.id] = 1; });
+    return ok;
+  };
+  var invDoFiltro = function (C, lista) {
+    var ok = ctsOkIds(C);
+    return (lista || C.inv || []).filter(function (x) { return (x.contratos || []).some(function (id) { return ok[id]; }); });
+  };
+  var invUltimas = function (lista, ate) {
+    var m = {};
+    (lista || []).forEach(function (x) { var d = String(x.data || ''), k = x.rigId || x.sonda; if (ate && d > ate) return; if (!m[k] || d > String(m[k].data || '')) m[k] = x; });
+    return Object.keys(m).map(function (k) { return m[k]; });
+  };
+  // último dia do período dos filtros (ano, quarto ou meses), no máximo hoje
+  var fimPeriodo = function () {
+    var f = S.f, h = hojeTxt();
+    if (!f.ano) return h;
+    var mf = f.qIni ? f.qFim * 3 : f.mIni ? f.mFim : 12, d = new Date(Number(f.ano), mf, 0);
+    var fim = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return fim < h ? fim : h;
   };
   // um ano por vez; o quarto vale no lugar dos meses; soAno = sem quarto/mês (cards dos quartos)
   var periodoOk = function (d, soAno) {
@@ -888,6 +936,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     if (!D) return;
     var e = empEst(id, D.linPadrao), box = card.querySelector('.emp-graf'), leg = card.querySelector('.emp-leg');
     var SR = empSeries(D, e), fmt = D.fmt || fUSD;
+    var rx = D.rotX || rotMesC, rxl = D.rotXL || fMes; // g28: o eixo X pode ser de registros (comparação)
     var realce = function (ci) {
       var svg = box.querySelector('svg');
       if (svg) {
@@ -943,9 +992,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
           if (p) segs += p.replace('<path ', '<path class="emp-seg" data-c="' + SR.indexOf(sr) + '" data-v="' + r4(v) + '" ');
           acc += v;
         });
-        s += '<g class="g-mes emp-mes" tabindex="0" data-i="' + i + '" aria-label="' + esc(fMes(k) + ': total ' + fmt(tot[i])) + '">' +
+        s += '<g class="g-mes emp-mes" tabindex="0" data-i="' + i + '" aria-label="' + esc(rxl(k) + ': total ' + fmt(tot[i])) + '">' +
           '<rect class="g-bg" x="' + (mL + band * i + 1) + '" y="' + mT + '" width="' + Math.max(1, band - 2) + '" height="' + ph + '" rx="6"/>' + segs +
-          (i % cada === 0 ? '<text class="g-tx" x="' + cx + '" y="' + (H - 10) + '">' + esc(rotMesC(k)) + '</text>' : '') + '</g>';
+          (i % cada === 0 ? '<text class="g-tx" x="' + cx + '" y="' + (H - 10) + '">' + esc(rx(k)) + '</text>' : '') + '</g>';
       });
       if (lin) {
         s += '<clipPath id="emp-clip-' + id + '"><rect x="' + mL + '" y="' + (mT - 4) + '" width="' + pw + '" height="' + (ph + 8) + '"/></clipPath><g class="emp-lins" clip-path="url(#emp-clip-' + id + ')">';
@@ -977,7 +1026,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       box.querySelectorAll('.emp-mes').forEach(function (el) {
         var i = Number(el.dataset.i);
         T.ligar(el, function () {
-          T.inicio(fMes(D.meses[i]));
+          T.inicio(rxl(D.meses[i]));
           var ord = vis.filter(function (sr) { return sr.v[i]; }).sort(function (a, b) { return b.v[i] - a.v[i]; });
           ord.slice(0, 12).forEach(function (sr) { T.linha(sr.cor, fmt(sr.v[i]), sr.rot); });
           if (ord.length > 12) T.linha('', '+' + (ord.length - 12), 'outros com valor neste mês');
@@ -1002,7 +1051,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       var X = D.excel ? D.excel() : null, wb = XLSX.utils.book_new();
       if (!X) {
         var vis = SR.filter(function (sr) { return !e.ocultos[sr.k]; });
-        var cab = [D.rotSerie || 'Série'].concat(D.meses.map(fMes)).concat(['Total']);
+        var cab = [D.rotSerie || 'Série'].concat(D.meses.map(D.rotXL || fMes)).concat(['Total']);
         var aoa = [cab].concat(vis.map(function (sr) { return [sr.rot].concat(sr.v.map(r4)).concat([r4(sr.tot)]); }));
         aoa.push(['Total'].concat(D.meses.map(function (m, i) { return r4(vis.reduce(function (a, sr) { return a + (sr.v[i] || 0); }, 0)); })).concat([r4(vis.reduce(function (a, sr) { return a + sr.tot; }, 0))]));
         X = {arq: D.arq || 'EARL_grafico', abas: [[D.aba || 'Gráfico', aoa]], larg: [34].concat(D.meses.map(function () { return 13; })).concat([15])};
@@ -1024,14 +1073,17 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] || String(a).localeCompare(String(b)); }).forEach(function (k, i) { m[k] = EMP_PAL[i % EMP_PAL.length]; });
     return m;
   };
+  /* g28 (pedido do Hugo, 03/12/2026: "crie uma chave para que seja possível visualizar ou receita ou COGS"): S.recMet */
+  S.recMet = 'rec';
+  try { if (localStorage.getItem(CHV('recct_met')) === 'cogs') S.recMet = 'cogs'; } catch (e) {}
   var cartaoRecCt = function (C, A) {
-    var g = {}, ks = {}, cores = coresCts(C);
+    var g = {}, ks = {}, cores = coresCts(C), cogs = S.recMet === 'cogs', NM = cogs ? 'COGS' : 'Receita';
     A.linhas.forEach(function (x) {
-      var m = String(x.data).slice(0, 7), id = x.o.contratoId || x.o._ct.id;
+      var m = String(x.data).slice(0, 7), id = x.o.contratoId || x.o._ct.id, v = cogs ? x.cU : x.rU;
       ks[m] = 1;
       var sr = g[id] || (g[id] = {k: id, rot: x.o._ct.nome || '—', sub: x.o._ct.cliente || '', vm: {}, rm: {}, pm: {}});
-      sr.vm[m] = (sr.vm[m] || 0) + x.rU;
-      if (x.tipo === 'real') sr.rm[m] = (sr.rm[m] || 0) + x.rU; else sr.pm[m] = (sr.pm[m] || 0) + x.rU;
+      sr.vm[m] = (sr.vm[m] || 0) + v;
+      if (x.tipo === 'real') sr.rm[m] = (sr.rm[m] || 0) + v; else sr.pm[m] = (sr.pm[m] || 0) + v;
     });
     var o = Object.keys(ks).sort(), meses = [];
     if (o.length) for (var m = o[0]; m <= o[o.length - 1]; m = mesSeg(m)) meses.push(m);
@@ -1042,9 +1094,10 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       sr.cor = cores[k] || EMP_OUTROS;
       return sr;
     }).filter(function (sr) { return sr.v.some(function (v) { return v; }); }).sort(function (a, b) { return b.tot - a.tot || String(a.rot).localeCompare(String(b.rot), 'pt'); });
-    return cartaoEmp({id: 'recct', tit: 'Receita por contrato e mês (US$)', meses: meses, todas: todas, linPadrao: 'curvas', un: 'US$', rotSerie: 'Contrato',
-      vazio: 'Nenhuma receita no filtro.', aoClicarMes: verMesNaTabela, extra: '<button class="btn-o g-ocultar" data-a="grafOcultar">Ocultar gráfico</button>',
-      nota: 'Receita em US$ (realizada + prevista, com o risco de cada operação), no período e nos filtros escolhidos: uma barra por mês com uma parte por contrato. As linhas (eixo da direita) mostram cada contrato mês a mês (“Curvas”) ou a reta da tendência de cada contrato (“Tendência linear”). Clique na legenda para mostrar ou esconder um contrato (“Todos”/“Nenhum” para todos de uma vez); passe o mouse para destacar; clique numa parte da barra para ver só aquele contrato (clique de novo para voltar); clique no mês, fora das barras, para ver o mês na tabela acima. Cada contrato tem sempre a mesma cor.',
+    var chave = '<div class="vis-tg rec-mettg" role="group" aria-label="Receita ou COGS">' + [['rec', 'Receita'], ['cogs', 'COGS']].map(function (m) { return '<button type="button" class="' + (S.recMet === m[0] ? 'on' : '') + '" data-recmet="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
+    return cartaoEmp({id: 'recct', tit: NM + ' por contrato e mês (US$)', meses: meses, todas: todas, linPadrao: 'curvas', un: 'US$', rotSerie: 'Contrato',
+      vazio: cogs ? 'Nenhum COGS no filtro.' : 'Nenhuma receita no filtro.', aoClicarMes: verMesNaTabela, extra: chave + '<button class="btn-o g-ocultar" data-a="grafOcultar">Ocultar gráfico</button>',
+      nota: NM + ' em US$ (realizado + previsto, com o risco de cada operação), no período e nos filtros escolhidos: uma barra por mês com uma parte por contrato; a chave “Receita | COGS” troca o que o gráfico mostra. As linhas (eixo da direita) mostram cada contrato mês a mês (“Curvas”) ou a reta da tendência de cada contrato (“Tendência linear”). Clique na legenda para mostrar ou esconder um contrato (“Todos”/“Nenhum” para todos de uma vez); passe o mouse para destacar; clique numa parte da barra para ver só aquele contrato (clique de novo para voltar); clique no mês, fora das barras, para ver o mês na tabela acima. Cada contrato tem sempre a mesma cor.',
       excel: function () {
         var cab = ['Contrato', 'Cliente'].concat(meses.map(fMes)).concat(['Total']);
         var lin = function (sr, c) { var vs = meses.map(function (m) { return r4(sr[c][m] || 0); }); return [sr.rot, sr.sub].concat(vs).concat([r4(vs.reduce(function (a, b) { return a + b; }, 0))]); };
@@ -1053,8 +1106,43 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
           l.push(['Total', ''].concat(meses.map(function (m) { return r4(todas.reduce(function (a, sr) { return a + (sr[c][m] || 0); }, 0)); })).concat([r4(todas.reduce(function (a, sr) { return a + meses.reduce(function (b, m) { return b + (sr[c][m] || 0); }, 0); }, 0))]));
           return [cab].concat(l);
         };
-        return {arq: 'EARL_Receita_por_contrato', abas: [['Receita US$', aba('vm')], ['Realizada US$', aba('rm')], ['Prevista US$', aba('pm')]], larg: [34, 18].concat(meses.map(function () { return 13; })).concat([15])};
+        return {arq: 'EARL_' + NM + '_por_contrato', abas: [[NM + ' US$', aba('vm')], [(cogs ? 'Realizado' : 'Realizada') + ' US$', aba('rm')], [(cogs ? 'Previsto' : 'Prevista') + ' US$', aba('pm')]], larg: [34, 18].concat(meses.map(function () { return 13; })).concat([15])};
       }});
+  };
+  /* g28: valor do inventário das sondas por mês (US$) — em cada mês do período, a soma da última contagem de cada sonda
+     até o fim do mês; uma parte da barra por sonda, curvas/tendência por sonda (mesmo gráfico da receita por contrato) */
+  var invSeries = function (keys, ultimas) {
+    var g = {};
+    keys.forEach(function (k, i) {
+      ultimas(k).forEach(function (x) {
+        var id = String(x.rigId || x.sonda), sr = g[id] || (g[id] = {k: id, rot: x.sonda || '—', v: keys.map(function () { return 0; }), dt: keys.map(function () { return ''; })});
+        sr.v[i] = Number(x.valorUsd) || 0; sr.dt[i] = x.data || '';
+      });
+    });
+    return Object.keys(g).map(function (k) {
+      var sr = g[k];
+      sr.tot = sr.v[sr.v.length - 1] || 0; // na legenda: o valor do último
+      sr.sub = sr.dt[sr.dt.length - 1] ? 'contagem de ' + fD(sr.dt[sr.dt.length - 1]) : '';
+      return sr;
+    }).filter(function (sr) { return sr.v.some(function (v) { return v; }); }).sort(function (a, b) { return b.tot - a.tot || Math.max.apply(null, b.v) - Math.max.apply(null, a.v) || String(a.rot).localeCompare(String(b.rot), 'pt'); });
+  };
+  var invExcel = function (arq, rotK, keys, todas) {
+    return function () {
+      var cab = ['Sonda'].concat(keys.map(rotK));
+      var l = todas.map(function (sr) { return [sr.rot].concat(sr.v.map(r4)); });
+      l.push(['Total'].concat(keys.map(function (k, i) { return r4(todas.reduce(function (a, sr) { return a + (sr.v[i] || 0); }, 0)); })));
+      var d = todas.map(function (sr) { return [sr.rot].concat(sr.dt.map(function (x) { return x ? fD(x) : ''; })); });
+      return {arq: arq, abas: [['Inventário US$', [cab].concat(l)], ['Data da contagem', [cab].concat(d)]], larg: [34].concat(keys.map(function () { return 13; }))};
+    };
+  };
+  var cartaoInvMes = function (C) {
+    var lista = invDoFiltro(C), hm = hojeTxt().slice(0, 7), meses = [];
+    if (S.f.ano) for (var mo = 1; mo <= 12; mo++) { var m = S.f.ano + '-' + String(mo).padStart(2, '0'); if (m <= hm && periodoOk(m + '-01')) meses.push(m); }
+    var todas = invSeries(meses, function (m) { return invUltimas(lista, m + '-31'); });
+    return cartaoEmp({id: 'invmes', tit: 'Valor do inventário das sondas por mês (US$)', meses: meses, todas: todas, topN: true, linPadrao: 'curvas', un: 'US$', rotSerie: 'Sonda',
+      vazio: (C.inv || []).length ? 'Nenhuma contagem de inventário até os meses do filtro.' : 'Nenhuma contagem de inventário das sondas. Lance as contagens no Forecast: contrato → “Inventário das sondas”.',
+      nota: 'Quanto vale o que está a bordo das sondas dos contratos do filtro, mês a mês (até o mês atual): em cada mês, a última contagem de cada sonda até o fim do mês (quantidade × COGS em US$). Uma parte da barra por sonda; as linhas (eixo da direita) mostram cada sonda mês a mês (“Curvas”) ou a tendência de cada sonda (“Tendência linear”). Clique na legenda para mostrar ou esconder uma sonda; na legenda, o valor é o do último mês.',
+      excel: invExcel('EARL_Inventario_sondas_por_mes', fMes, meses, todas)});
   };
   var tRedim = null;
   var largAnt = window.innerWidth;
@@ -1064,7 +1152,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
      primeiro). Respeitam os filtros do topo (ano, quarto, mês, cliente, contrato, região, tipo). Valores em US$, com o
      risco de cada operação (como a matriz); "PPU perto de acabar" é sobre o contrato inteiro (consumido + previsto). ---------- */
   // g27: os 4 gráficos em duas colunas (2 em cima, 2 embaixo) e o "perto de acabar" na largura toda, embaixo
-  var GF_ORDEM = ['ppu', 'ct', 'risco', 'sonda', 'acab'];
+  var GF_ORDEM = ['ppu', 'ct', 'risco', 'sonda', 'inv', 'acab']; // g28: 'inv' = sondas com maior inventário
   var GF = {
     ppu: {tit: 'Itens PPU com maior receita (US$)', un: 'US$', fmt: fUSD, vazio: 'Nenhum item PPU com receita no filtro.',
       nota: 'Receita de cada item PPU de cada contrato no período e nos filtros do topo, em US$, com o risco de cada operação: realizada (operações concluídas) e prevista (planejadas). Passe o mouse numa barra para ver os valores.'},
@@ -1074,12 +1162,14 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       nota: 'Receita cheia das operações de cada contrato no período, separada em esperada (já com o risco de cada operação, é a que entra nos indicadores) e em risco (a parte descontada pelo risco/contingência, que pode não acontecer). O nome fica em vermelho quando 25% ou mais da receita está em risco.'},
     acab: {tit: 'Itens PPU perto de acabar o saldo do contrato (% do contratado)', un: '%', fmt: function (v) { return fN(v) + '%'; }, vazio: 'Nenhum item PPU com quantidade contratada nos contratos do filtro. Para ver este gráfico, preencha o saldo contratado de cada item (no Forecast: Contratos → itens PPU, coluna “Saldo”).',
       nota: 'Quanto de cada item PPU já foi usado do contratado: consumido (operações concluídas) + previsto (operações planejadas, com o risco), no contrato inteiro (sem o filtro de período). A linha vermelha é 100% do contratado; os itens com 90% ou mais ficam em vermelho.'},
+    inv: {tit: 'Sondas com maior inventário a bordo (US$)', un: 'US$', fmt: fUSD, vazio: 'Nenhuma contagem de inventário nas sondas dos contratos do filtro. Lance as contagens no Forecast: contrato → “Inventário das sondas”.',
+      nota: 'Valor do que está a bordo de cada sonda dos contratos do filtro: a última contagem até o fim do período escolhido (quantidade × COGS em US$ do Banco de Dados do Forecast). Passe o mouse numa barra para ver a data da contagem.'},
     sonda: {tit: 'Sondas — receita e COGS (US$)', un: 'US$', fmt: fUSD, vazio: 'Nenhuma operação no filtro.', dois: true,
       nota: 'Receita (realizada + prevista) e COGS das operações de cada sonda no período e nos filtros do topo, em US$, com o risco de cada operação.'}
   };
   var GF_NS = [[10, '10 maiores'], [15, '15 maiores'], [20, '20 maiores'], [30, '30 maiores'], [0, 'Todos']];
   S.gf = {}; S.gfPop = null; S.gfQ = {};
-  GF_ORDEM.forEach(function (k) { S.gf[k] = {n: k === 'ct' || k === 'sonda' || k === 'risco' ? 0 : 15, fora: {}}; });
+  GF_ORDEM.forEach(function (k) { S.gf[k] = {n: k === 'ct' || k === 'sonda' || k === 'risco' ? 0 : 15, fora: {}}; }); // g28: 'inv' mostra 15
   try {
     var gf0 = JSON.parse(localStorage.getItem(CHV('gf')) || 'null');
     if (gf0 && typeof gf0 === 'object') GF_ORDEM.forEach(function (k) {
@@ -1124,6 +1214,11 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
         segs: [{v: r0, cor: COR.real}, {v: em, cor: '#e9a6a6'}], aria: 'receita cheia ' + fUSD(g) + ', em risco ' + fUSD(em), tit: rot + (x.c.cliente ? ' — ' + x.c.cliente : ''),
         linhas: [[COR.real, fUSD(r0), 'receita esperada (com o risco)'], ['#e9a6a6', fUSD(em) + (g ? ' (' + fN(em / g * 100) + '%)' : ''), 'receita em risco'], ['', fUSD(g), 'receita cheia'], ['', String(nR), 'operação(ões) com risco']]};
     }).filter(function (it) { return it.valor > 0; }));
+    if (key === 'inv') return ord(invUltimas(invDoFiltro(_gfC), fimPeriodo()).map(function (x) {
+      var v = Number(x.valorUsd) || 0, rot = x.sonda || '—', n = (x.itens || []).length;
+      return {k: String(x.rigId || rot), rot: rot, rotLista: rot, ord: v, valor: v, segs: [{v: v, cor: COR_INV}], aria: 'inventário ' + fUSD(v), tit: rot,
+        linhas: [[COR_INV, fUSD(v), 'inventário a bordo'], ['', fD(x.data), 'data da contagem'], ['', String(n), 'produto(s) a bordo' + (x.semCogs ? ' · ' + x.semCogs + ' sem COGS' : '')]]};
+    }).filter(function (it) { return it.valor > 0; }));
     if (key === 'ct') return ord(A.porCt.filter(function (x) { return x.t.n > 0; }).map(function (x) { return tl({k: x.c.id, rot: x.c.nome}, x.t, x.c.cliente); }));
     if (key === 'sonda') {
       var gs = {};
@@ -1139,7 +1234,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
           ['', fN(pt) + '%', 'do contratado, com o previsto'], ['', fN(Math.abs(sobra)) + un, sobra < 0 ? 'passa do contratado' : 'sobra depois do previsto']]};
     }));
   };
-  var _gf = {};
+  var _gf = {}, _gfC = null;
   var popGf = function (key, todos) {
     var fora = S.gf[key].fora, q = String(S.gfQ[key] || '').toLowerCase();
     return '<div class="gf-pop" role="dialog" aria-label="Escolher os itens do gráfico"><div class="gf-pop-h"><input type="search" class="gf-q" data-gfq="' + key + '" placeholder="Buscar…" value="' + esc(S.gfQ[key] || '') + '">' +
@@ -1155,9 +1250,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       var cfg = GF[key], todos = gfLista(key, A), fora = S.gf[key].fora, sel = todos.filter(function (it) { return !fora[it.k]; }), n = S.gf[key].n;
       var mostra = n ? sel.slice(0, n) : sel;
       _gf[key] = mostra;
-      var leg = key === 'risco' ? [{cor: COR.real, rot: 'Receita esperada (com o risco)'}, {cor: '#e9a6a6', rot: 'Receita em risco'}] : key === 'acab' ? [{cor: COR.real, rot: 'Consumido'}, {cor: COR.prev, rot: 'Previsto'}, {cor: '#e34948', rot: '100% do contratado', ref: 1}]
+      var leg = key === 'inv' ? [{cor: COR_INV, rot: 'Inventário a bordo (última contagem até ' + fD(fimPeriodo()) + ')'}] : key === 'risco' ? [{cor: COR.real, rot: 'Receita esperada (com o risco)'}, {cor: '#e9a6a6', rot: 'Receita em risco'}] : key === 'acab' ? [{cor: COR.real, rot: 'Consumido'}, {cor: COR.prev, rot: 'Previsto'}, {cor: '#e34948', rot: '100% do contratado', ref: 1}]
         : cfg.dois ? [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}, {cor: COR.cogs, rot: 'COGS'}] : [{cor: COR.real, rot: 'Receita realizada'}, {cor: COR.prev, rot: 'Receita prevista'}];
-      h += '<div class="card g-card gf-card' + (key === 'acab' ? ' gf-largo' : '') + '" data-gfcard="' + key + '"><div class="card-h"><h2>' + esc(cfg.tit) + '</h2>' +
+      h += '<div class="card g-card gf-card' + (key === 'acab' || key === 'inv' ? ' gf-largo' : '') + '" data-gfcard="' + key + '"><div class="card-h"><h2>' + esc(cfg.tit) + '</h2>' +
         '<label class="g-ctl">Mostrar <select data-gfn="' + key + '">' + GF_NS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === n ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<div class="gf-sel-w"><button type="button" class="btn-o gf-sel-b" data-gfpop="' + key + '" title="Escolher quais itens aparecem neste gráfico">Itens: ' + (sel.length === todos.length ? 'todos (' + todos.length + ')' : sel.length + ' de ' + todos.length) + ' ▾</button>' + (S.gfPop === key ? popGf(key, todos) : '') + '</div></div>' +
         '<div class="g-leg gf-leg">' + leg.map(function (l) { return '<span><i' + (l.ref ? ' class="gf-lref"' : ' style="background:' + l.cor + '"') + '></i>' + esc(l.rot) + '</span>'; }).join('') + '</div>' +
@@ -1195,7 +1290,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       if (dois && it.extra.v > 0) b += barraH(x(0), y0 + bh + 2, x(it.extra.v) - x(0), bh, it.extra.cor, true);
       var fim = Math.max(x(acc), dois ? x(Math.max(0, it.extra.v)) : 0);
       var rot = String(it.rot).length > cabe ? String(it.rot).slice(0, cabe - 1) + '…' : String(it.rot);
-      s += '<g class="g-mes gf-b' + (it.alerta ? ' gf-al' : '') + (key === 'ct' && S.f.contrato === it.k ? ' on' : '') + '" tabindex="0" data-i="' + i + '" data-k="' + esc(it.k) + '" aria-label="' + esc(it.rot + ': ' + it.aria) + '">' +
+      s += '<g class="g-mes gf-b' + (it.alerta ? ' gf-al' : '') + (key === 'ct' && S.f.contrato.indexOf(String(it.k)) >= 0 ? ' on' : '') + '" tabindex="0" data-i="' + i + '" data-k="' + esc(it.k) + '" aria-label="' + esc(it.rot + ': ' + it.aria) + '">' +
         '<rect class="g-bg" x="2" y="' + (mT + i * row + 1) + '" width="' + (W - 4) + '" height="' + (row - 2) + '" rx="6"/>' +
         '<text class="gf-tx' + (it.alerta ? ' al' : '') + '" x="' + (mL - 8) + '" y="' + (mT + i * row + row / 2 + 4) + '">' + esc(rot) + '</text>' + b +
         '<text class="gf-vl gf-vlh" x="' + (fim + 6) + '" y="' + (y0 + bh - 3) + '">' + esc(key === 'acab' ? nf(0, 0)(it.valor) + '%' : fEixo(it.valor)) + '</text></g>';
@@ -1212,7 +1307,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
         it.linhas.forEach(function (l) { T.linha(l[0], l[1], l[2]); });
         var tw = T.el.offsetWidth, th = T.el.offsetHeight, yb = mT + (i + 1) * row;
         T.pos(Math.max(0, Math.min(W - tw, mL + 12)), yb + th + 4 > H ? Math.max(0, mT + i * row - th - 4) : yb);
-      }, function () { if (key === 'ct') { S.f.contrato = S.f.contrato === it.k ? '' : it.k; render(); } });
+      }, function () { if (key === 'ct') { fSoUm('contrato', it.k); render(); } });
     });
   };
   var desenharGf = function () { GF_ORDEM.forEach(function (key) { var box = $('#gf-' + key); if (box) desenharBarrasH(box, _gf[key] || [], key); }); };
@@ -1240,7 +1335,6 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     return '<div class="bar emb-bar"><span class="info emb-info"><b>' + C.contratos.length + ' contrato(s)</b> · ' + C.ops.length + ' operação(ões) · realizado + previsto, com o risco de cada operação</span><span class="sp"></span>' +
       '<button class="btn-o" data-a="excel">⬇ Excel consolidado</button><button class="btn-o b-reg" data-a="regAbrir" title="Guardar uma foto das informações nesta data, para comparar depois">📌 Registrar</button><button class="btn-o b-sh" data-a="shAbrir" title="Gerar uma cópia deste arquivo do EARL Forecast, com todos os dados de agora, para mandar por e-mail (dá para escolher o nome do arquivo)">📤 Compartilhar (HTML)</button></div>';
   };
-  var opcoes = function (lista, val, todos) { return '<option value="">' + esc(todos) + '</option>' + lista.map(function (x) { var v = typeof x === 'string' ? x : x.v, t = typeof x === 'string' ? x : x.t; return '<option value="' + esc(v) + '"' + (v === val ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); };
   var uniq = function (l) { return l.filter(function (x, i) { return x && l.indexOf(x) === i; }).sort(function (a, b) { return a.localeCompare(b, 'pt'); }); };
 
   var render = function () {
@@ -1251,7 +1345,8 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     var C = consolidar(), anos = anosDe(C);
     if (anos.indexOf(S.f.ano) < 0) S.f.ano = anoPadrao(anos);
     // g22: filtro guardado de um contrato/cliente que não existe mais volta para "Todos"
-    ['cliente', 'contrato', 'regiao', 'tipo'].forEach(function (k) { if (S.f[k] && !C.contratos.some(function (c) { return String(k === 'contrato' ? c.id : c[k]) === String(S.f[k]); })) S.f[k] = ''; });
+    fNorm();
+    FM.forEach(function (k) { S.f[k] = S.f[k].filter(function (v) { return C.contratos.some(function (c) { return String(k === 'contrato' ? c.id : c[k]) === v; }); }); });
     guardarFiltros();
     var F = filtrar(C), A = agregar(F), f = S.f, T = A.T;
     var h = EMB ? barraEmb(C) : ((COMPARTILHADO ? '<div class="sh-faixa">📤 <b>Versão compartilhada</b> do EARL Gerencial, com os dados de ' + fDH(DADOS_EMB.geradoEm) + (DADOS_EMB.soFiltro ? ' · só ' + esc(DADOS_EMB.soFiltro) : '') + '. Só consulta: filtros, gráficos, tabelas' + (S.regs.length ? ', comparação de registros' : '') + ' e Excel funcionam; os arquivos e os registros não mudam.</div>' : '') + '<h1>Gerencial</h1><p class="sub">' + C.contratos.length + ' contrato(s) de ' + uniq(S.pacotes.map(function (p) { return p.pac.por || '—'; })).length + ' engenheiro(s) · ' + C.ops.length + ' operação(ões) · realizado + previsto, com o risco aplicado</p>' + barraTopo());
@@ -1261,11 +1356,8 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
         esc(f.qIni ? periodoTxt() : 'Todos') + '<span class="mes-ic">▾</span></button>' + (S.qPop ? popQuarto() : '') + '</div>' +
       '<div class="f mes-f"><label>Mês (início e fim)</label><button type="button" class="mes-box" data-a="mesAbrir"' + (f.qIni ? ' disabled title="Com quarto escolhido, vale o quarto. Escolha “Todos” no quarto para escolher os meses."' : ' title="Clique no mês inicial e depois no final"') + '>' +
         esc(f.qIni ? 'vale o quarto' : f.mIni ? periodoTxt() + '/' + f.ano : 'Ano todo') + '<span class="mes-ic">▾</span></button>' + (S.mesPop && !f.qIni ? popMes() : '') + '</div>' +
-      '<div class="f"><label>Cliente</label><select data-f="cliente">' + opcoes(uniq(C.contratos.map(function (c) { return c.cliente; })), f.cliente, 'Todos') + '</select></div>' +
-      '<div class="f"><label>Contrato</label><select data-f="contrato">' + opcoes(C.contratos.map(function (c) { return {v: c.id, t: c.nome}; }), f.contrato, 'Todos') + '</select></div>' +
-      '<div class="f"><label>Região</label><select data-f="regiao">' + opcoes(uniq(C.contratos.map(function (c) { return c.regiao; })), f.regiao, 'Todas') + '</select></div>' +
-      '<div class="f"><label>Tipo de contrato</label><select data-f="tipo">' + opcoes(uniq(C.contratos.map(function (c) { return c.tipo; })), f.tipo, 'Todos') + '</select></div>' +
-      ((f.qIni || f.mIni || f.cliente || f.contrato || f.regiao || f.tipo) ? '<button class="btn-o" data-a="limparf">Limpar filtros</button>' : '') + '</div>';
+      FM.map(function (k) { return mfBox(k, C); }).join('') +
+      ((f.qIni || f.mIni || fAlgum()) ? '<button class="btn-o" data-a="limparf">Limpar filtros</button>' : '') + '</div>';
     var nC = T.n - T.nF, nCR = T.nR - T.nFR, nCP = T.nP - T.nFP;
     h += '<div class="kpis">' +
       '<div class="kpi dest k-rec-usd"><span>Receita em US$</span><b>' + bUSD(T.rU) + '</b><em>realizado ' + fUSD(T.rRU) + ' · previsto ' + fUSD(T.rPU) + '</em></div>' +
@@ -1420,10 +1512,75 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     p.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('tf-q') && !ok.disabled) { e.preventDefault(); ok.click(); } });
     p.querySelector('.tf-q').focus();
   };
+  /* g28: filtros do topo com busca e caixinhas (Cliente, Contrato, Região, Tipo de contrato) */
+  var FM_ROT = {cliente: ['Cliente', 'Todos'], contrato: ['Contrato', 'Todos'], regiao: ['Região', 'Todas'], tipo: ['Tipo de contrato', 'Todos']};
+  var fAlgum = function () { return FM.some(function (k) { return S.f[k] && S.f[k].length; }); };
+  var fSoUm = function (k, v) { v = String(v); var l = S.f[k] || []; S.f[k] = l.length === 1 && l[0] === v ? [] : [v]; };
+  var mfOpcoes = function (k, C) {
+    var cont = {}, rot = {};
+    C.contratos.forEach(function (c) { var v = k === 'contrato' ? c.id : c[k]; if (v == null || v === '') return; v = String(v); cont[v] = (cont[v] || 0) + 1; rot[v] = k === 'contrato' ? c.nome || v : v; });
+    return Object.keys(cont).map(function (v) { return {v: v, t: rot[v], n: cont[v]}; }).sort(function (a, b) { return String(a.t).localeCompare(String(b.t), 'pt'); });
+  };
+  var mfBox = function (k, C) {
+    var l = S.f[k] || [], ops = mfOpcoes(k, C), r = FM_ROT[k];
+    var txt = !l.length ? r[1] : l.length === 1 ? ((ops.find(function (o) { return o.v === l[0]; }) || {}).t || l[0]) : l.length + ' selecionados';
+    return '<div class="f mf-f"><label>' + r[0] + '</label><button type="button" class="mf-box' + (l.length ? ' on' : '') + '" data-mf="' + k + '" data-val="' + esc(l.join('|')) + '" title="' + esc(l.length ? ops.filter(function (o) { return l.indexOf(o.v) >= 0; }).map(function (o) { return o.t; }).join(', ') : 'Escolher (dá para escrever para achar e marcar mais de um)') + '"><span class="mf-t">' + esc(txt) + '</span><span class="mes-ic">▾</span></button></div>';
+  };
+  var abrirFiltroTopo = function (k, btn) {
+    var aberto = $('#tfPop');
+    if (aberto && aberto.dataset.alvo === 'topo|' + k) { fecharFiltroTab(); return; }
+    fecharFiltroTab();
+    var ops = mfOpcoes(k, consolidar()), sel = S.f[k] || [], r = FM_ROT[k];
+    var p = document.createElement('div');
+    p.id = 'tfPop'; p.className = 'tf-pop mf-pop'; p.dataset.alvo = 'topo|' + k; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Escolher ' + r[0]);
+    p.innerHTML = '<div class="tf-pt">' + esc(r[0]) + '</div>' +
+      '<input type="search" class="tf-q" placeholder="Escreva para buscar…" aria-label="Buscar">' +
+      '<label class="tf-all"><input type="checkbox"> <span>(Selecionar tudo)</span></label>' +
+      '<div class="tf-list">' + ops.map(function (o, i) {
+        return '<div class="tf-it" data-l="' + esc(String(o.t).toLowerCase()) + '" data-v="' + esc(o.v) + '"><label><input type="checkbox" data-k="' + i + '"' + (!sel.length || sel.indexOf(o.v) >= 0 ? ' checked' : '') + '> <span class="tf-v">' + esc(o.t) + '</span><em>' + o.n + '</em></label><button type="button" class="tf-so" data-so="' + i + '" title="Só este">só este</button></div>';
+      }).join('') + (ops.length ? '' : '<div class="tf-vazio">Nada para escolher.</div>') + '</div>' +
+      '<div class="tf-pr"><button type="button" class="btn-o" data-tfa="limpar">' + r[1] + '</button><span class="sp"></span><button type="button" class="btn-o" data-tfa="cancelar">Cancelar</button><button type="button" class="btn-r" data-tfa="ok">Aplicar</button></div>';
+    document.body.appendChild(p);
+    var rb = btn.getBoundingClientRect(), w = p.offsetWidth, vw = document.documentElement.clientWidth;
+    p.style.left = (window.scrollX + Math.max(8, Math.min(rb.left, vw - w - 8))) + 'px';
+    p.style.top = (window.scrollY + rb.bottom + 4) + 'px';
+    var cbs = Array.prototype.slice.call(p.querySelectorAll('.tf-list input')), all = p.querySelector('.tf-all input'), ok = p.querySelector('[data-tfa="ok"]');
+    var visivel = function (cb) { return cb.closest('.tf-it').style.display !== 'none'; };
+    var sync = function () {
+      var vs = cbs.filter(visivel), n = vs.filter(function (cb) { return cb.checked; }).length;
+      all.checked = vs.length > 0 && n === vs.length; all.indeterminate = n > 0 && n < vs.length;
+      ok.disabled = !vs.some(function (cb) { return cb.checked; });
+    };
+    sync();
+    var aplicar = function (lista) {
+      S.f[k] = !lista || lista.length === ops.length ? [] : lista;
+      S.mesPop = S.qPop = false; fecharFiltroTab(); render();
+    };
+    p.addEventListener('input', function (e) {
+      if (!e.target.classList.contains('tf-q')) return;
+      var q = e.target.value.trim().toLowerCase();
+      p.querySelectorAll('.tf-it').forEach(function (it) { it.style.display = !q || it.dataset.l.indexOf(q) >= 0 ? '' : 'none'; });
+      sync();
+    });
+    p.addEventListener('change', function (e) {
+      if (e.target === all) cbs.forEach(function (cb) { if (visivel(cb)) cb.checked = all.checked; });
+      sync();
+    });
+    p.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.so != null) aplicar([ops[Number(b.dataset.so)].v]);
+      else if (b.dataset.tfa === 'ok') aplicar(cbs.filter(function (cb) { return cb.checked && visivel(cb); }).map(function (cb) { return ops[Number(cb.dataset.k)].v; }));
+      else if (b.dataset.tfa === 'limpar') aplicar(null);
+      else if (b.dataset.tfa === 'cancelar') fecharFiltroTab();
+    });
+    p.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('tf-q') && !ok.disabled) { e.preventDefault(); ok.click(); } });
+    p.querySelector('.tf-q').focus();
+  };
   var somaT = function (ts) { var t = {}; ts.forEach(function (x) { Object.keys(x).forEach(function (k) { if (typeof x[k] === 'number') t[k] = (t[k] || 0) + x[k]; }); }); return t; };
   var telas = {
     graficos: function (C, F, A) {
-      return '<p class="nota gf-intro">Gráficos de barras dos contratos deste arquivo, nos filtros do topo. Em cada gráfico, “Itens ▾” escolhe o que aparece (só naquele gráfico) e “Mostrar” quantos (os maiores primeiro).</p>' + cardsGf(A);
+      _gfC = C;
+      return '<p class="nota gf-intro">Gráficos de barras dos contratos deste arquivo, nos filtros do topo. Em cada gráfico, “Itens ▾” escolhe o que aparece (só naquele gráfico) e “Mostrar” quantos (os maiores primeiro).</p>' + cardsGf(A) + cartaoInvMes(C);
     },
     contratos: function (C, F, A) {
       var mx = Math.max.apply(null, [1].concat(A.porCt.map(function (x) { return x.t.rU + x.t.rB; })));
@@ -1805,7 +1962,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       if (ci == null) { ci = idx[c.id] = cts.length; cts.push([c.id, c.nome || '', c.cliente || '', c.regiao || '', c.tipo || '']); }
       ops.push([ci, String(o.id), o.sonda || '', o.poco || '', (o.tipo || '') + (o.revestimento ? ' ' + o.revestimento : ''), String(x.data || '').slice(0, 10), x.tipo === 'real' ? 1 : 0, Number(o.risco) || 0, r2(x.rU), r2(x.cU), o.so || '']);
     });
-    return {cts: cts, ops: ops};
+    // g28: inventário a bordo de cada sonda (a última contagem): [sonda (id), sonda (nome), valor US$, data da contagem, contratos]
+    var inv = invUltimas(C.inv || [], null).map(function (x) { return [String(x.rigId || ''), x.sonda || '', r2(Number(x.valorUsd) || 0), x.data || '', (x.contratos || []).slice()]; });
+    return {cts: cts, ops: ops, inv: inv};
   };
   var _cacheLinhas = typeof WeakMap === 'function' ? new WeakMap() : null;
   var linhasReg = function (reg) {
@@ -1821,7 +1980,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   var filtraLinhas = function (ls, soAno) {
     var f = S.f;
     return ls.filter(function (x) {
-      return (!f.cliente || x.cliente === f.cliente) && (!f.contrato || x.ctId === f.contrato) && (!f.regiao || x.regiao === f.regiao) && (!f.tipo || x.tipoCt === f.tipo) && periodoOk(x.data, soAno);
+      return fTem(f.cliente, x.cliente) && fTem(f.contrato, x.ctId) && fTem(f.regiao, x.regiao) && fTem(f.tipo, x.tipoCt) && periodoOk(x.data, soAno);
     });
   };
   var somaRC = function (ls) { var t = {r: 0, c: 0, n: ls.length}; ls.forEach(function (x) { t.r += x.rU; t.c += x.cU; }); return t; };
@@ -1842,6 +2001,12 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   };
   var rotReg = function (k) { return k === 'agora' ? 'Agora' : fD(k); };
   var rotCurto = function (k) { return k === 'agora' ? 'Agora' : fD(k).slice(0, 6) + k.slice(2, 4); };
+  // g28: inventário de um registro (os de antes da g28 não guardaram: vale a última contagem de cada sonda até a data dele)
+  var invDoReg = function (reg, C) {
+    var l = Array.isArray(reg.inv) ? reg.inv.map(function (a) { return {rigId: a[0], sonda: a[1], valorUsd: Number(a[2]) || 0, data: a[3] || '', contratos: a[4] || []}; })
+      : invUltimas(C.inv || [], reg.data === 'agora' ? null : reg.data);
+    return invDoFiltro(C, l);
+  };
   var fotoDe = function (k, agora) { return k === 'agora' ? agora : S.regs.find(function (r) { return r.data === k; }) || null; };
   var ordemReg = function (a, b) { return a === b ? 0 : a === 'agora' ? 1 : b === 'agora' ? -1 : a.localeCompare(b); };
   var PAL_REG = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#6250d6', '#008300', '#e34948'];
@@ -2003,6 +2168,14 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     h += '<div class="card g-card"><div class="card-h"><h2>Variação % por mês sobre a base (' + esc(rotReg(M.base)) + ')</h2>' + cabMet() + '</div>' +
       ms.map(function (k) { return '<div class="g-var-b">' + (ms.length > 1 ? '<h3 class="g-var-t">' + NOME_MED[k] + '</h3>' : '') + '<div class="g-leg" id="g-leg-var-' + k + '"></div><div id="g-var-' + k + '" class="graf g-var-box" data-k="' + k + '"></div></div>'; }).join('') +
       '<p class="nota">Quanto cada mês mudou de ' + esc(rotReg(M.base)) + ' para ' + esc(nomeComp) + ' (% sobre a base)' + (nC > 1 ? ', uma barra por registro' : '') + '. “novo” (ou ◆, quando a barra é estreita) = mês sem valor na base. Passe o mouse para ver os valores em US$; clique para ver o mês na tabela.</p></div>';
+    // g28 (pedido do Hugo): inventário das sondas em cada registro, barras empilhadas por sonda com as curvas de tendência
+    var regsInv = [M.base].concat(Cs).slice().sort(ordemReg), fotosInv = {};
+    regsInv.forEach(function (k) { fotosInv[k] = invDoReg(fotoDe(k, agora), C); });
+    var todasInv = invSeries(regsInv, function (k) { return fotosInv[k]; });
+    h += cartaoEmp({id: 'cmpinv', tit: 'Inventário das sondas em cada registro (US$)', meses: regsInv, todas: todasInv, topN: true, linPadrao: 'linear', un: 'US$', rotSerie: 'Sonda', rotX: rotCurto, rotXL: rotReg,
+      vazio: 'Nenhuma contagem de inventário nas sondas dos contratos do filtro, nos registros escolhidos.',
+      nota: 'Valor do que estava a bordo de cada sonda (dos contratos do filtro) em cada registro escolhido, em ordem de data (“Agora” = as últimas contagens): uma parte da barra por sonda. As linhas (eixo da direita) mostram a tendência de cada sonda (“Tendência linear”) ou o valor em cada registro (“Curvas”). Registros feitos antes desta versão não guardaram o inventário: neles vale a última contagem de cada sonda até a data do registro.',
+      excel: invExcel('EARL_Inventario_sondas_por_registro', rotReg, regsInv, todasInv)});
     // tabela
     var itens = []; ls.forEach(function (l, lado) { l.forEach(function (x) { itens.push({lado: lado, x: x}); }); });
     var qs = quartosDe(meses);
@@ -2178,23 +2351,27 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
   };
   var descFiltroCt = function () {
-    var f = S.f, ct = f.contrato ? (consolidar().contratos.find(function (c) { return c.id === f.contrato; }) || {}).nome || f.contrato : '';
-    return [f.cliente && 'cliente ' + f.cliente, ct && 'contrato ' + ct, f.regiao && 'região ' + f.regiao, f.tipo && 'tipo ' + f.tipo].filter(Boolean).join(', ');
+    var f = S.f, cs = f.contrato.length ? consolidar().contratos : [];
+    var ct = f.contrato.map(function (id) { return (cs.find(function (c) { return String(c.id) === id; }) || {}).nome || id; }).join(' / ');
+    return [f.cliente.length && 'cliente ' + f.cliente.join(' / '), ct && 'contrato ' + ct, f.regiao.length && 'região ' + f.regiao.join(' / '), f.tipo.length && 'tipo ' + f.tipo.join(' / ')].filter(Boolean).join(', ');
   };
   var montarCompartilhado = function (levarRegs, soFiltro) {
     var f = S.f, desc = soFiltro ? descFiltroCt() : '';
-    var ctOk = function (c) { return (!f.cliente || c.cliente === f.cliente) && (!f.contrato || c.id === f.contrato) && (!f.regiao || c.regiao === f.regiao) && (!f.tipo || c.tipo === f.tipo); };
+    var ctOk = function (c) { return fTem(f.cliente, c.cliente) && fTem(f.contrato, c.id) && fTem(f.regiao, c.regiao) && fTem(f.tipo, c.tipo); };
     var pacs = S.pacotes.map(function (p) {
       if (!soFiltro) return p;
       var cts = (p.pac.contratos || []).filter(ctOk), ids = {};
       cts.forEach(function (c) { ids[c.id] = 1; });
-      return Object.assign({}, p, {pac: Object.assign({}, p.pac, {contratos: cts, operacoes: (p.pac.operacoes || []).filter(function (o) { return ids[o.contratoId]; })})});
+      return Object.assign({}, p, {pac: Object.assign({}, p.pac, {contratos: cts, operacoes: (p.pac.operacoes || []).filter(function (o) { return ids[o.contratoId]; }),
+        inventario: (p.pac.inventario || []).filter(function (x) { return (x.contratos || []).some(function (id) { return ids[id]; }); })})});
     }).filter(function (p) { return (p.pac.contratos || []).length; });
     var regs = !levarRegs ? [] : S.regs.map(function (r) {
       if (!soFiltro) return r;
       var mapa = {}, cts = [];
       (r.cts || []).forEach(function (c, i) { if (ctOk({id: c[0], nome: c[1], cliente: c[2], regiao: c[3], tipo: c[4]})) { mapa[i] = cts.length; cts.push(c); } });
-      return Object.assign({}, r, {cts: cts, ops: (r.ops || []).filter(function (o) { return mapa[o[0]] != null; }).map(function (o) { return [mapa[o[0]]].concat(o.slice(1)); })});
+      var ids = {}; cts.forEach(function (c) { ids[c[0]] = 1; });
+      return Object.assign({}, r, {cts: cts, ops: (r.ops || []).filter(function (o) { return mapa[o[0]] != null; }).map(function (o) { return [mapa[o[0]]].concat(o.slice(1)); })},
+        Array.isArray(r.inv) ? {inv: r.inv.filter(function (a) { return (a[4] || []).some(function (id) { return ids[id]; }); })} : {});
     });
     var tab = S.tab === 'fontes' || (S.tab === 'cmp' && !regs.length) ? 'receita' : S.tab;
     var dados = {tipo: 'EARL-Gerencial-Compartilhado', formato: 1, versao: VERSAO, geradoEm: new Date().toISOString(), soFiltro: desc, pacotes: pacs, registros: regs,
@@ -2228,7 +2405,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     // g23 (pedido do Hugo): no EARL Forecast (aba Indicadores) o compartilhar é do próprio arquivo do Forecast, com todos
     // os dados (contratos, operações, registros...): a janela é a do Forecast, com o nome do arquivo
     if (EMB) { try { if (window.parent && window.parent !== window && typeof window.parent.engCompartilharAbrir === 'function') { window.parent.engCompartilharAbrir(); return; } } catch (e) {} }
-    var f = S.f, temF = !!(f.cliente || f.contrato || f.regiao || f.tipo), desc = descFiltroCt();
+    var f = S.f, temF = fAlgum(), desc = descFiltroCt();
     var msg = 'Olá,\n\nSegue em anexo o EARL Gerencial com a receita e o COGS (realizado + previsto)' + (desc ? ', só ' + desc : '') + '.\n\nPara abrir: salve o arquivo anexo e abra com dois cliques no Chrome ou no Edge (funciona sem internet). Dá para filtrar por ano, quarto, mês, cliente e contrato, ver os gráficos e as tabelas' + (S.regs.length ? ', comparar os registros' : '') + ' e baixar o Excel.\n';
     var d = document.createElement('div'); d.id = 'dlg'; d.className = 'ovl';
     d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">📤 Compartilhar (HTML)</h3>' +
@@ -2287,7 +2464,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) { atualizarDlg(); return; }
     var foto = montarFoto(consolidar());
     var lista = S.regs.filter(function (r) { return r.data !== dt; }), sobre = lista.length < S.regs.length;
-    lista.push({v: 1, data: dt, em: new Date().toISOString(), obs: obs, cts: foto.cts, ops: foto.ops});
+    // g28: o inventário de cada sonda na data do registro (a última contagem até ela)
+    var inv = invUltimas(consolidar().inv || [], dt).map(function (x) { return [String(x.rigId || ''), x.sonda || '', r2(Number(x.valorUsd) || 0), x.data || '', (x.contratos || []).slice()]; });
+    lista.push({v: 1, data: dt, em: new Date().toISOString(), obs: obs, cts: foto.cts, ops: foto.ops, inv: inv});
     if (!gravarRegs(lista)) return;
     S.regs = lista;
     fecharDlg(); render();
@@ -2439,11 +2618,13 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   document.addEventListener('click', function (e) {
     var ab = e.target.closest && e.target.closest('[data-abrirop]');
     if (ab) { e.preventDefault(); e.stopPropagation(); try { window.parent.engAbrirOperacao(ab.getAttribute('data-abrirop')); } catch (x) {} return; } // g24: abre a janela da operação no Forecast
-    var t = e.target.closest('[data-a],[data-tab],[data-ct],[data-rm],[data-mx],[data-mxmostrar],[data-q],[data-mesb],[data-qb],[data-gmet],[data-cx],[data-cxmostrar],[data-regdel],[data-tfsort],[data-tff],[data-tfclr]');
-    if ($('#tfPop') && !e.target.closest('#tfPop') && !e.target.closest('[data-tff]')) fecharFiltroTab(); // clique fora fecha o painel de seleção
+    var t = e.target.closest('[data-a],[data-tab],[data-ct],[data-rm],[data-mx],[data-mxmostrar],[data-q],[data-mesb],[data-qb],[data-gmet],[data-cx],[data-cxmostrar],[data-regdel],[data-tfsort],[data-tff],[data-tfclr],[data-mf]');
+    if ($('#tfPop') && !e.target.closest('#tfPop') && !e.target.closest('[data-tff]') && !e.target.closest('[data-mf]')) fecharFiltroTab(); // clique fora fecha o painel de seleção
     if (e.target.id === 'dlg') { fecharDlg(); return; } // clique fora da janela fecha
     if (S.mesPop && !e.target.closest('.mes-f')) { S.mesPop = false; S.mesPasso = 0; if (!t) { render(); return; } } // clique fora fecha o seletor de meses
     if (S.qPop && !e.target.closest('.q-f')) { S.qPop = false; S.qPasso = 0; if (!t) { render(); return; } } // e o de quartos
+    var rm0 = e.target.closest && e.target.closest('[data-recmet]');
+    if (rm0) { S.recMet = rm0.dataset.recmet === 'cogs' ? 'cogs' : 'rec'; try { localStorage.setItem(CHV('recct_met'), S.recMet); } catch (x) {} render(); return; } // g28
     var gp = e.target.closest('[data-gfpop]');
     if (gp) { S.gfPop = S.gfPop === gp.dataset.gfpop ? null : gp.dataset.gfpop; render(); var q0 = document.querySelector('.gf-q'); if (q0) q0.focus(); return; } // g25: escolher os itens do gráfico
     if (S.gfPop && !e.target.closest('.gf-pop')) { S.gfPop = null; if (!t) { render(); return; } } // clique fora fecha
@@ -2470,6 +2651,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     }
     if (t.dataset.tfsort) { var ps = t.dataset.tfsort.split('|'), stt = estTf(ps[0]), cio = Number(ps[1]); if (stt.s === cio) stt.d = -stt.d; else { stt.s = cio; stt.d = 1; } render(); return; }
     if (t.dataset.tff) { var pf = t.dataset.tff.split('|'); abrirFiltroTab(pf[0], Number(pf[1]), t); return; }
+    if (t.dataset.mf) { abrirFiltroTopo(t.dataset.mf, t); return; }
     if (t.dataset.tfclr) { S.tf[t.dataset.tfclr] = {s: null, d: 1, f: {}}; render(); return; }
     if (t.dataset.gmet) { S.gmet = GMET.some(function (m) { return m[0] === t.dataset.gmet; }) ? t.dataset.gmet : 'ambos'; try { localStorage.setItem(CHV('gmet'), S.gmet); } catch (x) {} render(); return; }
     if (t.dataset.cx != null) { var CM = S.cmp; if (CM.abertos[t.dataset.cx]) delete CM.abertos[t.dataset.cx]; else CM.abertos[t.dataset.cx] = 1; render(); return; }
@@ -2478,7 +2660,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     if (t.dataset.mx != null) { var M = S.mx; if (M.abertos[t.dataset.mx]) delete M.abertos[t.dataset.mx]; else M.abertos[t.dataset.mx] = 1; render(); return; }
     if (t.dataset.mxmostrar != null) { S.mx.mostrar = Number(t.dataset.mxmostrar); render(); return; }
     if (t.dataset.tab) { S.tab = t.dataset.tab; try { localStorage.setItem(CHV('tab'), S.tab); } catch (x) {} render(); return; }
-    if (t.dataset.ct) { S.f.contrato = S.f.contrato === t.dataset.ct ? '' : t.dataset.ct; render(); return; }
+    if (t.dataset.ct) { fSoUm('contrato', t.dataset.ct); render(); return; }
     if (t.dataset.rm != null) { S.pacotes.splice(Number(t.dataset.rm), 1); gravar(); render(); aviso('Arquivo tirado'); return; }
     var a = t.dataset.a;
     if (a === 'arq') $('#inArq').click();
@@ -2486,7 +2668,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     else if (a === 'excel') excel();
     else if (a === 'matMed') { S.matMed = t.dataset.v === 'q' ? 'q' : 'u'; try { localStorage.setItem(CHV('matmed'), S.matMed); } catch (x) {} render(); }
     else if (a === 'grafOcultar' || a === 'grafMostrar') { S.graf = a === 'grafMostrar'; try { localStorage.setItem(CHV('graf'), S.graf ? 'visivel' : 'oculto'); } catch (x) {} render(); }
-    else if (a === 'limparf') { S.f = {ano: S.f.ano, qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: '', contrato: '', regiao: '', tipo: '', busca: ''}; render(); } // o ano fica
+    else if (a === 'limparf') { S.f = {ano: S.f.ano, qIni: 0, qFim: 0, mIni: 0, mFim: 0, cliente: [], contrato: [], regiao: [], tipo: [], busca: ''}; render(); } // o ano fica
     else if (a === 'mesAbrir') { S.mesPop = !S.mesPop; S.mesPasso = 0; S.qPop = false; render(); }
     else if (a === 'qAbrir') { S.qPop = !S.qPop; S.qPasso = 0; S.mesPop = false; render(); }
     else if (a === 'qTodos') { S.f.qIni = S.f.qFim = 0; S.qPop = false; S.qPasso = 0; render(); }
@@ -2558,7 +2740,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   if (COMPARTILHADO) {
     S.regs = Array.isArray(DADOS_EMB.registros) ? DADOS_EMB.registros : [];
     var es = DADOS_EMB.estado || {};
-    if (es.f) { S.f = Object.assign(S.f, es.f); if (es.f.tri && !es.f.qIni) S.f.qIni = S.f.qFim = Number(es.f.tri) || 0; delete S.f.tri; }
+    if (es.f) { S.f = Object.assign(S.f, es.f); if (es.f.tri && !es.f.qIni) S.f.qIni = S.f.qFim = Number(es.f.tri) || 0; delete S.f.tri; fNorm(); }
     ['tab', 'gmet'].forEach(function (k) { if (es[k]) S[k] = es[k]; });
     if (es.graf != null) S.graf = !!es.graf;
     if (!GMET.some(function (m) { return m[0] === S.gmet; })) S.gmet = 'ambos'; // g25: sem a margem

@@ -98,6 +98,61 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e29 + Gerencial g28 (03/12/2026) — números com ponto, COGS final na conclusão, concluída travada, inventário em US$, filtros com caixinhas, excluir vários contratos, arquivo completo
+
+Pedidos do Hugo (código novo em `eng_e29.js`; blocos de patch em `patch_e29.py`; o resto nos módulos de sempre):
+- **Número com ponto e 3 casas** (relato: "ao adicionar uma terceira casa decimal no COGS, o app entende que é um
+  número inteiro, multiplicando o resultado final por 1000"): `engNum` (eng_contratos.js) lia "4.215" como 4215
+  (milhar). Agora o que se **digita** com um ponto só é decimal (4,215); vírgula continua decimal; ponto e vírgula juntos
+  seguem o padrão brasileiro ("1.234,56") ou o americano ("1,234.56"); dois pontos ou mais = milhar ("1.234.567").
+  Texto vindo de **planilha** (Excel em português) usa `engNumBR`, que mantém "1.000" = mil, como o Excel
+  (`eng_contratos.js` nas planilhas de contrato e COGS; `eng_quimicos.js` no banco de químicas). Revisados os outros
+  cálculos: quantidades, COGS, valores dos itens PPU, câmbio, reajustes, saldo e inventário passam todos pelo `engNum`.
+- **⬇ Exportar dados → "📦 Arquivo completo (todos os grupos e contratos)"** (`eng_e19.js`, `engExpSel.modo`):
+  um .json só, `EARL_FORECAST_COMPLETO_<data>.json`, com todos os contratos ativos, as operações, o inventário e os
+  grupos (`grupos: [{nome, contratos: [nomes]}]`). O importar (`eng_app.js`) traz tudo e recria cada grupo pelo nome
+  dos contratos (o mesmo caminho do arquivo de um grupo da e22).
+- **Filtros de lista com busca e caixinhas:** no Gantt/calendário/lista, Sonda, Tipo e Status viraram o `MultiSel` do
+  EARL (escrever para buscar, caixinha à esquerda de cada opção, "Limpar"); `planF.rig/tipo/status/cliente` são listas
+  (vazia = todos; o filtro guardado de antes vira lista). Nos Indicadores (g28), Cliente, Contrato, Região e Tipo de
+  contrato. O Ano continua de uma escolha só (os quartos e meses já são de várias).
+- **Quadro de cores da sonda** (`eng_e17.js` + CSS): menor (10 cores por linha, quadradinhos de 22 px) e sempre dentro
+  da tela (se passar da borda, ele sobe/vai para o lado), sem precisar rolar.
+- **🗑 Excluir contratos** (aba Contratos, `eng_e29.js` + `eng_e22.js`): o botão põe uma caixinha à esquerda de cada
+  card (os grupos abrem), com "Marcar todos", "Cancelar" e "Apagar selecionados (n)". Pede confirmação (com operações,
+  digitar APAGAR) e apaga como o "Apagar contrato" da e15: contratos, operações, handovers, contagens de inventário e
+  modelos; os ids vão para `ctApagados`.
+- **Inventário das sondas com COGS** (`eng_inventario.js`): `engInvCogsU` (COGS do banco de químicas/casing/COGS pelo
+  SAP ou nome, o mesmo índice da receita), `engInvValor`; KPI **"Valor a bordo (US$)"**; no cartão de cada sonda,
+  "Inventário a bordo US$ …" (e quantos produtos estão sem COGS); na tabela "Inventário atual", as colunas
+  **"COGS unit. US$"** e **"Total US$"** e a linha do valor de cada sonda; na contagem, COGS unitário e valor de cada
+  linha e o total; Excel com as colunas novas. `engInvPacote` leva as contagens (com o valor) para os Indicadores
+  (`engPacoteGerencial().inventario`).
+- **Concluir operação:** na janela de consumo, o **total do COGS de cada linha** de químicas e casing pode ser digitado
+  (`usdTot`; fica marcado como "manual", com "↺" para voltar ao calculado); a soma da seção segue. Guardado em
+  `ppuCons.quim/cas[].usdTot` (no rascunho, como digitado); o pacote dos Indicadores usa o valor digitado
+  (`cogsManual`). As Divergências mostram o valor digitado (✎).
+- **Operação concluída travada** (`patch_e29.py`): a janela abre só para ver (`<fieldset disabled>`, sem Salvar, sem
+  "Σ Consumo" na janela e na lista; o botão de baixo é "Fechar"), com a faixa "Concluída — para alterar, use ↺
+  Reabrir" e o "⚖ Divergências". "↺ Reabrir" leva o consumo lançado para o rascunho (`concRasc`), então concluir de
+  novo começa do que já estava.
+- **Gerencial g28:** gráfico **"Sondas com maior inventário a bordo (US$)"** na aba Gráficos (barras horizontais, a
+  última contagem de cada sonda dos contratos do filtro até o fim do período) e **"Valor do inventário das sondas por
+  mês (US$)"** (barras empilhadas por sonda com as curvas/tendência, como o "Receita por contrato e mês"); chave
+  **Receita | COGS** no "Receita por contrato e mês"; em "Comparar registros", **"Inventário das sondas em cada registro
+  (US$)"** (o registro guarda o inventário de cada sonda na data dele; os registros de antes usam a última contagem
+  até a data).
+- `build_incremental.py` (novo): monta o `EARL_Engenharia.html` a partir de uma versão já montada do git, sem o
+  arquivo-base do EARL (ver "Para quem mexe no código").
+- Teste novo: `tests/e2e_e29.js`. Testes antigos ajustados às mudanças pedidas: a concluída travada (`e2e_contratos`,
+  `e2e_e19`, `e2e_e26`), os filtros com caixinhas (`e2e_e16`, `e2e_e17`, `e2e_e22`, os do Gerencial; ajudantes novos
+  no `tests/harness.js`: `mselEscolher`, `mselOpcoes`, `mselValor`, `filtroTopo`, `valorTopo`, `opcoesTopo`), as
+  colunas novas do inventário (`e2e_inventario`), 6 gráficos (`e2e_e26`, `e2e_e28`), COGS pelo pacote (`e2e_quimicos`),
+  versão g28. No `e2e_contratos`, o risco e a contingência da operação concluída se mudam reabrindo e concluindo de
+  novo (concluir zera o risco, regra da e17); a conta do risco numa concluída (arquivos de antes) é conferida gravando
+  o risco no banco. O `e2e_e23` sem o arquivo de contrato (2º argumento) não rodava (o arquivo novo só grava o banco
+  na 1ª alteração): agora usa o `loadDB()` e põe os contratos de exemplo em `ctApagados`.
+
 ### Arquivo em branco (02/12/2026) — `gerar_em_branco.py`
 
 Pedido do Hugo: "a última versão do app sem nenhum contrato carregado". `python3 gerar_em_branco.py EARL_Engenharia.html
@@ -647,6 +702,16 @@ node contratos_reais/e2e_contratos_reais.js <pasta das planilhas> <pasta dos HTM
   ```
 
   A pasta `node_modules` precisa de `react@18.2.0`, `react-dom@18.2.0`, `xlsx@0.18.5` e `jspdf@2.5.1`, as mesmas versões que o EARL carrega do cdnjs. Elas vão embutidas no HTML.
+- **Sem o arquivo-base** (desde a e29, 03/12/2026: o `EARL_HAL_CMT_115_SIMULACAO.html` não estava disponível): o
+  `build_incremental.py` parte do `EARL_Engenharia.html` de uma revisão do git e troca só o que é nosso (os módulos
+  `eng_*.js`, o CSS, os scripts avulsos e o Gerencial embutido) e aplica os blocos novos de patch (`patch_e29.py` e
+  seguintes, com uma função `aplicar(rep)`; o `patch_engenharia.py` chama os mesmos):
+
+  ```bash
+  python3 build_incremental.py 703a8dd EARL_Engenharia.html
+  ```
+
+  A revisão `703a8dd` é a V15 (e28). Mudança nova no código do EARL vai num `patch_eNN.py` novo, chamado pelos dois.
 - `eng_inventario.js` tem o inventário das sondas e as exportações separadas (e7): `db.invSondas = [{id, rigId, sonda, ctId, data, por, obs, itens:[{sap, nome, unid, qtd}], criadoEm, atualizadoEm}]`. Cada planilha tem uma aba "Sobre" com o Tipo (`EARL-Eng-Inventario`, `EARL-Eng-Quimicos`, `EARL-Eng-Casing`, `EARL-Eng-Pessoal`), que o Painel de Compras usa para reconhecer o arquivo. As datas são gravadas como datas do Excel. Se mudar as colunas, mude também a leitura no Painel de Compras (`COLUNAS_ENGENHARIA` em `painel_compras_quimicos.html`).
 - `eng_quimicos.js` tem o banco de produtos químicos (e6). A base inicial fica no `quimicos_base.json`, gerado pelo `gerar_quimicos_base.py` a partir da aba Forecast; o patch embute a base e a aplica uma vez no `loadDB` (flag `quimBaseV1`).
 - `eng_app.js` tem o código novo da e1 (e-mail do handover, aba Handovers, sondas e backup); `eng_contratos.js`, o da e2 em diante (contratos, valores, reajustes, consumo, receita, COGS, risco, arquivo do gerencial e o painel da página inicial). `eng.css` tem o visual novo.

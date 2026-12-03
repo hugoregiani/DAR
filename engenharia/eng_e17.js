@@ -22,7 +22,7 @@
       }
       ids.add(j.rigId);
     });
-    if (planF.rig) ids.add(planF.rig); // a sonda escolhida continua na lista
+    planF.rig.forEach(id => ids.add(id)); // as sondas escolhidas continuam na lista (e29: lista)
     return (db.rigs || []).filter(r => ids.has(r.id)).sort((a, b) => String(rigFmt(a)).localeCompare(String(rigFmt(b)), 'pt'));
   };
 
@@ -73,24 +73,59 @@
       resp: {}
     });
   };
+  // e29: consumo lançado → rascunho da conclusão (as quantidades como texto, como na janela)
+  var engConsParaRasc = (c, j) => ({
+    data: c.data || j.date || '',
+    linhas: (c.linhas || []).map(l => ({
+      ref: l.ref,
+      qty: engNumTxt(l.qty)
+    })),
+    quim: (c.quim || []).map(m => ({
+      sap: m.sap || '',
+      name: m.name || '',
+      unit: m.unit || '',
+      qty: engNumTxt(m.qty),
+      usdTot: m.usdTot != null ? engNumTxt(m.usdTot) : ''
+    })),
+    cas: (c.cas || []).map(m => ({
+      sap: m.sap || '',
+      name: m.name || '',
+      unit: m.unit || '',
+      qty: engNumTxt(m.qty),
+      usdTot: m.usdTot != null ? engNumTxt(m.usdTot) : ''
+    })),
+    pes: (c.pes || []).map(p => ({
+      funcao: p.funcao,
+      pessoas: engNumTxt(p.pessoas),
+      dias: engNumTxt(p.dias)
+    })),
+    obs: c.obs || '',
+    em: new Date().toISOString(),
+    por: (db.hoMail || {}).nome || currentUser() || ''
+  });
   var engReabrir = d => askConfirm({
     title: 'Reabrir a operação',
     okLabel: 'Reabrir',
     danger: true,
     msg: engH("span", null, "Reabrir ", engH("b", null, d.well || '—', " \xB7 ", tipoTxt(d) || d.tipoOp), "?"),
-    hint: 'O consumo lançado é apagado: a receita e o COGS voltam a ser previstos. As contingências já resolvidas não voltam.',
+    hint: 'A operação volta a ser prevista e pode ser editada; a receita e o COGS voltam a ser previstos. O consumo lançado fica guardado como rascunho: “✓ Continuar a conclusão” abre com ele. As contingências já resolvidas não voltam.',
     onOk: () => {
+      // e29: a concluída fica travada; reabrir destrava e guarda o consumo lançado como rascunho da conclusão (concRasc)
+      var reabre = j => {
+        var o = {
+          ...j
+        };
+        if (o.ppuCons) o.concRasc = engConsParaRasc(o.ppuCons, o);
+        delete o.ppuCons;
+        delete o.concluida;
+        return o;
+      };
       updateDB(x => ({
         ...x,
         plannedJobs: comLog((x.plannedJobs || []).map(j => {
           if (j.id !== d.id) return j;
-          var o = {
-            ...j
-          };
-          delete o.ppuCons;
-          delete o.concluida;
-          return o;
-        }), [d.id], logE('Operação reaberta (consumo apagado)'))
+          return reabre(j);
+        }), [d.id], logE('Operação reaberta (o consumo lançado ficou como rascunho da conclusão)'))
       }), {
         kind: 'Operação',
         action: 'Alteração',
@@ -100,14 +135,9 @@
       });
       setPlanDraft(x => {
         if (!x || x.id !== d.id) return x;
-        var o = {
-          ...x
-        };
-        delete o.ppuCons;
-        delete o.concluida;
-        return o;
+        return reabre(x);
       });
-      setOkMsg('Operação reaberta ✓');
+      setOkMsg('Operação reaberta ✓ — o consumo lançado ficou guardado para “✓ Continuar a conclusão”');
       setTimeout(() => setOkMsg(''), 4000);
     }
   });
@@ -318,10 +348,15 @@
       bottom: 120
     };
     // e22: a janelinha ficou maior (30 cores): cabe inteira na tela (abre para cima se faltar espaço embaixo)
+    // e29 (pedido do Hugo: "o quadro está com um zoom muito grande; todo o quadro sempre visível, sem rolar"): as cores
+    // ficaram pequenas (10 por linha) e a janelinha (≈ 330 × 215) é posta inteira dentro da tela
+    var W = 330,
+      H = 215;
+    var y0 = r.bottom + 6 + H > window.innerHeight - 8 ? r.top - 6 - H : r.bottom + 6;
     setEngCorPop({
       rid,
-      x: Math.max(8, Math.min(r.left, window.innerWidth - 310)),
-      y: Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 380))
+      x: Math.max(8, Math.min(r.left, window.innerWidth - W - 8)),
+      y: Math.max(8, Math.min(y0, window.innerHeight - H - 8))
     });
   };
   var engCorRgba = (hex, a) => {
@@ -360,6 +395,13 @@
       style: {
         left: engCorPop.x,
         top: engCorPop.y
+      },
+      // e29: depois de desenhada, se ainda passar da borda da tela, a janelinha sobe/vai para a esquerda (sempre inteira)
+      ref: el => {
+        if (!el) return;
+        var b = el.getBoundingClientRect();
+        if (b.bottom > window.innerHeight - 8) el.style.top = Math.max(8, window.innerHeight - 8 - b.height) + 'px';
+        if (b.right > window.innerWidth - 8) el.style.left = Math.max(8, window.innerWidth - 8 - b.width) + 'px';
       },
       onClick: e => e.stopPropagation()
     }, engH("b", null, "Cor da sonda \u2014 ", rigFmt(rig) || rig.name || ''), engH("div", {

@@ -216,7 +216,7 @@ const job = (p, id) => p.evaluate(i => loadDB().plannedJobs.find(j => j.id === i
     return {cols: getComputedStyle(g).gridTemplateColumns.split(' ').length, cards};
   });
   const c = Object.fromEntries(gd.cards.map(x => [x.k, x]));
-  conf(gd.cols === 2 && gd.cards.map(x => x.k).join() === 'ppu,ct,risco,sonda,acab' && c.ppu.y === c.ct.y && c.risco.y === c.sonda.y && c.risco.y > c.ppu.y && c.ppu.x === c.risco.x && c.ct.x === c.sonda.x && c.ct.x > c.ppu.x && c.acab.w > c.ppu.w * 1.8, '2 colunas: PPU e contratos em cima, risco e sondas embaixo; "perto de acabar" na largura toda', gd);
+  conf(gd.cols === 2 && gd.cards.map(x => x.k).join() === 'ppu,ct,risco,sonda,inv,acab' && c.ppu.y === c.ct.y && c.risco.y === c.sonda.y && c.risco.y > c.ppu.y && c.ppu.x === c.risco.x && c.ct.x === c.sonda.x && c.ct.x > c.ppu.x && c.acab.w > c.ppu.w * 1.8 && c.inv.w > c.ppu.w * 1.8, '2 colunas: PPU e contratos em cima, risco e sondas embaixo; (g28) "maior inventário" e "perto de acabar" na largura toda', gd);
   const hz = await f.evaluate(() => [...document.querySelectorAll('[data-gfcard="ct"] .gf-b')].map(g => { const ps = [...g.querySelectorAll('path')].map(p => p.getBBox()); return {x0: Math.round(Math.min(...ps.map(b => b.x))), w: Math.round(Math.max(...ps.map(b => b.width))), h: Math.round(Math.max(...ps.map(b => b.height)))}; }));
   conf(hz.length === 3 && hz.every(b => b.w > b.h && b.x0 === hz[0].x0), 'contratos: barras na horizontal, todas começando no mesmo ponto (mais largas que altas)', hz);
   const lbl = await f.$$eval('[data-gfcard="ct"] .gf-tx', l => l.map(t => [t.textContent, getComputedStyle(t).textAnchor]));

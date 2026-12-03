@@ -7,7 +7,7 @@
 // 5. paleta de cores maior;
 // 6. cards: arrastar para mudar a ordem; grupos; exportar o grupo num .json (o importar recria o grupo).
 // Uso: node tests/e2e_e22.js [EARL_Engenharia.html]
-const {abrir, baixarVarios} = require('./harness');
+const {abrir, baixarVarios, filtroTopo, valorTopo, opcoesTopo, mselEscolher, mselOpcoes, mselValor} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const fs = require('fs');
 const os = require('os');
@@ -233,34 +233,34 @@ let ultimaFila = '';
   conf(alca && alca.dx >= 0 && alca.dx <= 20 && alca.dy >= 0 && alca.dy <= 20, 'janela aberta: aparece a alça de puxar no canto de baixo à direita', alca);
   await p.click('.eng-modal button:has-text("Cancelar")');
   // filtro de tipo no contrato: continua ao voltar, ao abrir outro contrato e ao reabrir o arquivo
-  const selTipo = p.locator('.toolbar select.sel').nth(1);
-  await selTipo.selectOption({index: 1});
-  const tipoEsc = await selTipo.inputValue();
+  // e29: o filtro de tipo é uma lista com busca e caixinhas (MultiSel)
+  const tipoEsc = (await mselOpcoes(p, 'Tipo'))[0];
+  await mselEscolher(p, 'Tipo', [tipoEsc]);
   await p.click('.db-tab:has-text("Lista")');
   await p.click('.nav-back-btn');
   await p.locator('.eng2-card', {hasText: 'BP — Macaé'}).first().click().catch(async () => { await p.locator('.eng2-card.eng2-grupo, .eng2-gr-tit').first().click(); });
   await p.waitForSelector('.db-tab', {timeout: 10000}).catch(() => {});
-  const tipoDepois = await p.locator('.toolbar select.sel').nth(1).inputValue().catch(() => '');
+  const tipoDepois = (await mselValor(p, 'Tipo').catch(() => [])).join();
   const abaDepois = await p.evaluate(() => (JSON.parse(localStorage.getItem('eng_filtros_v1') || '{}').planView || '') + (document.querySelector('.eng-lista-todas') ? ':lista-na-tela' : ''));
   await p.reload(); await p.waitForSelector('.eng2-card, .db-tab', {timeout: 90000});
   await p.locator('.eng2-card', {hasText: 'Takatsugu J'}).first().click().catch(() => {});
   await p.waitForSelector('.db-tab');
-  const tipoReab = await p.locator('.toolbar select.sel').nth(1).inputValue();
+  const tipoReab = (await mselValor(p, 'Tipo')).join();
   conf(tipoEsc && tipoDepois === tipoEsc && tipoReab === tipoEsc && /^list:lista-na-tela/.test(abaDepois), 'o filtro (tipo “' + tipoEsc + '”) e a aba (Lista) continuam ao trocar de contrato e ao reabrir o arquivo', {tipoEsc, tipoDepois, tipoReab, abaDepois});
-  await p.locator('.toolbar select.sel').nth(1).selectOption('');
+  await mselEscolher(p, 'Tipo', []);
   await p.click('.db-tab:has-text("Gantt")');
   // Indicadores: o filtro de cliente continua depois de ir aos Contratos e voltar
   await p.click('.nav-back-btn');
   await p.click('.fr-tab-ind'); await p.waitForSelector('.ec-ger-frame');
-  let fr = await (await p.$('.ec-ger-frame')).contentFrame(); await fr.waitForSelector('[data-f="cliente"]');
-  const cli = await fr.$$eval('[data-f="cliente"] option', l => l.map(o => o.value).filter(Boolean)[0]);
-  await fr.selectOption('[data-f="cliente"]', cli);
+  let fr = await (await p.$('.ec-ger-frame')).contentFrame(); await fr.waitForSelector('[data-mf="cliente"]');
+  const cli = (await opcoesTopo(fr, 'cliente')).map(o => o.v)[0];
+  await filtroTopo(fr, 'cliente', cli);
   await p.waitForTimeout(300);
   await p.click('.fr-tab-cts'); await p.waitForTimeout(300);
   await p.click('.fr-tab-ind'); await p.waitForSelector('.ec-ger-frame');
-  fr = await (await p.$('.ec-ger-frame')).contentFrame(); await fr.waitForSelector('[data-f="cliente"]');
-  conf(await fr.$eval('[data-f="cliente"]', e => e.value) === cli, 'Indicadores: o filtro de cliente (' + cli + ') continua depois de ir aos Contratos e voltar');
-  await fr.selectOption('[data-f="cliente"]', '');
+  fr = await (await p.$('.ec-ger-frame')).contentFrame(); await fr.waitForSelector('[data-mf="cliente"]');
+  conf(await valorTopo(fr, 'cliente') === cli, 'Indicadores: o filtro de cliente (' + cli + ') continua depois de ir aos Contratos e voltar');
+  await filtroTopo(fr, 'cliente', '');
   await p.click('.fr-tab-cts');
 
   conf(!E.errs.length, 'nenhum erro de JavaScript', E.errs.slice(0, 3));

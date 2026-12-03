@@ -6,7 +6,7 @@
 //    itens PPU de maior receita, contratos (receita e COGS), receita esperada e em risco, itens PPU perto de acabar o
 //    saldo e sondas. Os valores batem com os cartões e as tabelas; a escolha de itens fica guardada.
 // Uso: node tests/e2e_e26.js [EARL_Engenharia.html]
-const {abrir} = require('./harness');
+const {abrir, filtroTopo, valorTopo, opcoesTopo} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const fs = require('fs');
 const os = require('os');
@@ -74,12 +74,14 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   await p.locator('.eng2-card', {hasText: 'P&A — Macaé'}).first().click();
   await p.waitForSelector('.db-tab');
   await p.click('.db-tab:has-text("Lista")'); await p.click('.eng-lista-todas').catch(() => {});
-  await p.locator('table.db-table tbody tr').first().locator('button', {hasText: 'Editar'}).click();
+  // e29: a concluída não tem mais "Σ Consumo" (fica travada): usa a 1ª operação que ainda tem
+  const linhaCons = p.locator('table.db-table tbody tr').filter({has: p.locator('button', {hasText: 'Consumo'})}).first();
+  await linhaCons.locator('button', {hasText: 'Editar'}).click();
   await p.waitForSelector('.eng-resumo-op');
   const ro = await p.innerText('.eng-resumo-op');
   conf(/receita/i.test(ro) && /cogs/i.test(ro) && !/margem/i.test(ro), 'janela da operação: Receita e COGS, sem Margem', ro.slice(0, 160));
-  await p.click('.eng-modal button:has-text("Cancelar")');
-  await p.locator('table.db-table tbody tr').first().locator('button', {hasText: 'Consumo'}).click();
+  await p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click();
+  await linhaCons.locator('button', {hasText: 'Consumo'}).click();
   await p.waitForSelector('.ec-cons-modal .ec-resumo');
   const rc = await p.innerText('.ec-cons-modal .ec-resumo');
   conf(/cogs/i.test(rc) && !/margem/i.test(rc), 'consumo da operação: Receita e COGS, sem Margem', rc.slice(0, 160));
@@ -98,7 +100,7 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   await f.selectOption('[data-f="ano"]', '2026').catch(() => {});
   await f.click('[data-tab="graficos"]'); await p.waitForTimeout(600);
   const tits = await f.$$eval('.gf-card h2', l => l.map(x => x.textContent));
-  conf(tits.length === 5 && /Itens PPU com maior receita/.test(tits[0]) && /Contratos — receita e COGS/.test(tits[1]) && /receita esperada e receita em risco/.test(tits[2]) && /Sondas/.test(tits[3]) && /perto de acabar/.test(tits[4]), '5 gráficos: itens PPU de maior receita, contratos (receita e COGS), receita esperada × em risco, sondas e (g27: embaixo, na largura toda) PPU perto de acabar', tits);
+  conf(tits.length === 6 && /Itens PPU com maior receita/.test(tits[0]) && /Contratos — receita e COGS/.test(tits[1]) && /receita esperada e receita em risco/.test(tits[2]) && /Sondas — receita/.test(tits[3]) && /maior inventário/.test(tits[4]) && /perto de acabar/.test(tits[5]), '6 gráficos: itens PPU de maior receita, contratos (receita e COGS), receita esperada × em risco, sondas, (g28) sondas com maior inventário e (g27: embaixo, na largura toda) PPU perto de acabar', tits);
   const kpiRec = valor(await f.textContent('.k-rec-usd b'));
   // itens PPU: todos → a soma é a receita do cartão
   await f.selectOption('[data-gfn="ppu"]', '0'); await p.waitForTimeout(400);
@@ -150,9 +152,9 @@ const usd = a => { const m = String(a).match(/receita(?: cheia)? US\$ ([\d.]+,\d
   conf(bc.length === 3 && perto(somaCt, kpiRec, 0.05) && bc.every(b => /COGS US\$/.test(b.a)), 'contratos: 3 barras (receita e COGS lado a lado); a soma das receitas é a do cartão', {n: bc.length, somaCt, kpiRec});
   const rot1 = await f.$eval('[data-gfcard="ct"] .gf-b', g => g.dataset.k);
   await f.click('[data-gfcard="ct"] .gf-b >> nth=0'); await p.waitForTimeout(500);
-  conf(await f.inputValue('[data-f="contrato"]') === rot1 && valor(await f.textContent('.k-rec-usd b')) < kpiRec, 'clicar num contrato filtra a página por ele');
+  conf(await valorTopo(f, 'contrato') === rot1 && valor(await f.textContent('.k-rec-usd b')) < kpiRec, 'clicar num contrato filtra a página por ele');
   await f.click('[data-gfcard="ct"] .gf-b >> nth=0'); await p.waitForTimeout(500);
-  conf(await f.inputValue('[data-f="contrato"]') === '' && perto(valor(await f.textContent('.k-rec-usd b')), kpiRec), 'clicar de novo tira o filtro');
+  conf(await valorTopo(f, 'contrato') === '' && perto(valor(await f.textContent('.k-rec-usd b')), kpiRec), 'clicar de novo tira o filtro');
   // receita em risco: esperada = receita do cartão
   const br = await barras(f, 'risco');
   const esper = await f.$$eval('[data-gfcard="risco"] .gf-b', l => l.length);

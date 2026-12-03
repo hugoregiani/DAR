@@ -2,7 +2,7 @@
 // cadastro com planilha (xlsx e CSV do Excel em português), valores em R$ e US$, reajustes por data,
 // consumo de PPU por operação, saldo e receita (por operação, item, mês e contrato) e o Excel.
 // Uso: node tests/e2e_contratos.js [EARL_Engenharia.html] [pasta para as telas]
-const {abrir, exportarDados} = require('./harness');
+const {abrir, exportarDados, filtroTopo, valorTopo, opcoesTopo} = require('./harness');
 const fs = require('fs');
 const path = require('path');
 const ARQ = process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html');
@@ -204,10 +204,12 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');
   await page.waitForSelector('.eng-modal .ec-banner');
   conf(/R\$ 8\.705,00/.test(await txt(page, '.eng-modal .ec-banner')), 'a operação mostra o consumo lançado');
-  await page.click('.eng-modal button:text-is("Salvar")');
+  // e29: a operação concluída fica travada (sem "Salvar"; só reabrindo)
+  conf(!(await page.locator('.eng-modal button:text-is("Salvar")').count()) && await page.locator('.eng-modal .eng-mb-fs[disabled]').count() === 1, 'a operação concluída fica travada (sem "Salvar")');
+  await page.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click();
   await page.waitForTimeout(300);
   const ainda = await page.evaluate(() => JSON.parse(localStorage.getItem('hal_cmt_db_v1')).plannedJobs.filter(j => j.ppuCons).length);
-  conf(ainda === 2, 'salvar a operação não apaga o consumo', ainda);
+  conf(ainda === 2, 'fechar a operação não apaga o consumo', ainda);
 
   console.log('Visão geral e apagar consumo');
   await page.click('.eng2-ctbar-sw');
@@ -307,9 +309,23 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.waitForSelector('.eng-tools', {timeout: 60000});
   if (await page.locator('.eng2-ctbar').count()) await page.click('.eng2-ctbar-sw');
   await page.click('.eng2-card:has-text("Contrato Teste")');
-  await page.click('.db-tab:has-text("Lista")');
-  await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Σ Consumo")');
-  await page.waitForSelector('.ec-cons-modal');
+  // e29: a operação concluída fica travada: para mudar o consumo ou o risco, "↺ Reabrir" (o consumo lançado fica como
+  // rascunho) e concluir de novo ("✓ Continuar a conclusão" abre com o que estava)
+  const fecharOp = async () => {
+    const b = page.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/});
+    if (await b.count()) await b.last().click();
+    await page.waitForTimeout(250);
+  };
+  const reabrirOp = async well => {
+    await page.click('.db-tab:has-text("Lista")');
+    await page.click(`tr:has-text("${well}") button:has-text("Editar")`);
+    await page.click('.eng-modal .eng-reabrir');
+    await page.locator('.overlay .modal').filter({hasText: 'Reabrir a operação'}).locator('button.btn-r').click();
+    await page.waitForSelector('.eng-modal .eng-concluir');
+  };
+  const concluirOp = async () => { await page.click('.eng-modal .eng-concluir'); await page.waitForSelector('.ec-cons-modal'); };
+  await reabrirOp('7-TST-1-RJS');
+  await concluirOp();
   // e28: a química se acrescenta buscando pelo SAP ou pelo nome, só entre as do banco de químicas do app (o 101249407
   // da planilha de custos não está nele); o COGS do banco de químicas vale sobre o da planilha de custos
   await page.fill('.ec-busca-quim', '101249407');
@@ -319,32 +335,52 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.fill('.ec-q-quim', '5');
   const u344 = await page.evaluate(() => loadDB().quimicos.find(q => String(q.sap) === '100003670').usd);
   const e344 = 'US$ ' + (5 * u344).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  conf(new RegExp(e344.replace(/[$.]/g, '\\$&')).test(await txt(page, '.ec-mat-quim tbody')) && await txt(page, '.ec-res-cogs') === e344 && !(await page.locator('.ec-res-margem').count()) && !/margem/i.test(await txt(page, '.ec-resumo')), 'consumo: COGS da química (5 × US$ 10); sem a margem (e26)', [await txt(page, '.ec-res-cogs'), await txt(page, '.ec-resumo')]);
+  // e29: o total da linha é um campo (para sobrescrever o COGS final); o calculado aparece em cinza no campo vazio
+  conf(await page.getAttribute('.ec-mat-quim tbody tr:first-child .ec-cogs-tot-quim', 'placeholder') === e344 && await txt(page, '.ec-res-cogs') === e344 && !(await page.locator('.ec-res-margem').count()) && !/margem/i.test(await txt(page, '.ec-resumo')), 'consumo: COGS da química (5 × US$ 10); sem a margem (e26)', [await txt(page, '.ec-res-cogs'), await txt(page, '.ec-resumo')]);
   await page.click('.ec-cons-ok');
   await page.waitForTimeout(300);
+  await fecharOp();
   await page.evaluate(() => window.engPlanView('rec'));
   conf(await txt(page, '.ec-kpi-cogs b') === e344 && !(await page.locator('.ec-kpi-margem').count()), 'aba de receita: COGS; sem o cartão de margem (e26)', [await txt(page, '.ec-kpi-cogs b')]);
-  const risco = async v => {
-    await page.click('.db-tab:has-text("Lista")');
-    await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');
-    await page.fill('.eng-modal .ec-risco-in', String(v));
-    const ajuda = await txt(page, '.ec-risco-fld');
-    await page.click('.eng-modal button:text-is("Salvar")');
-    await page.waitForSelector('.eng-modal', {state: 'detached'});
-    return ajuda;
-  };
-  conf(/fora da receita e do COGS/.test(await risco(100)), 'campo “Risco da receita / COGS” explica o 100%');
+  // e29: a operação concluída fica travada, e concluir zera o risco (e17: "a operação aconteceu"). O campo do risco se
+  // confere na operação reaberta (prevista); a conta do risco numa concluída (arquivos de antes da e29, em que dava para
+  // mudar o risco depois de concluir) se confere gravando o risco direto no banco.
+  await reabrirOp('7-TST-1-RJS');
+  await page.fill('.eng-modal .ec-risco-in', '100');
+  const ajuda100 = await txt(page, '.ec-risco-fld');
+  await page.click('.eng-modal button:text-is("Salvar")');
+  await page.waitForSelector('.eng-modal', {state: 'detached'});
+  conf(/fora da receita e do COGS/.test(ajuda100), 'campo “Risco da receita / COGS” explica o 100%');
   conf(/risco 100%/.test(await txt(page, 'tr:has-text("7-TST-1-RJS")')), 'lista mostra o risco da operação');
-  await page.evaluate(() => window.engPlanView('rec'));
+  await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');
+  await page.click('.eng-modal .eng-concluir');
+  await page.waitForSelector('.ec-conc-modal');
+  conf(/Risco de não acontecer: 100% → 0%/.test(await txt(page, '.ec-conc-modal')), 'e29: concluir de novo pergunta antes e zera o risco (a operação aconteceu)');
+  await page.click('.ec-conc-ok');
+  await page.waitForSelector('.ec-cons-modal');
+  await page.click('.ec-cons-ok');
+  await page.waitForTimeout(300);
+  await fecharOp();
+  const jobAqui = () => page.evaluate(() => JSON.parse(localStorage.getItem('hal_cmt_db_v1')).plannedJobs.find(j => j.well === '7-TST-1-RJS'));
+  let pj1 = await jobAqui();
+  conf(pj1.concluida && !pj1.concRasc && !(Number(pj1.riscoRec) > 0) && pj1.ppuCons && pj1.ppuCons.quim.length === 1, 'e29: reaberta e concluída de novo: o consumo lançado (com a química) volta e o risco fica 0%', {conc: !!pj1.concluida, risco: pj1.riscoRec});
+  const riscoNoBanco = async v => {
+    await page.evaluate(v => { const d = loadDB(); d.plannedJobs.find(j => j.well === '7-TST-1-RJS').riscoRec = v; saveDB(d); }, v);
+    await page.reload();
+    await page.waitForSelector('.eng-tools', {timeout: 60000});
+    if (await page.locator('.eng2-ctbar').count()) await page.click('.eng2-ctbar-sw');
+    await page.click('.eng2-card:has-text("Contrato Teste")');
+    await page.evaluate(() => window.engPlanView('rec'));
+  };
+  await riscoNoBanco(100);
   conf(await txt(page, '.ec-kpi-usd b') === 'US$ 0,00' && await txt(page, '.ec-kpi-brl b') === 'R$ 0,00' && await txt(page, '.ec-kpi-cogs b') === 'US$ 0,00', 'risco 100%: operação mapeada, fora da receita e do COGS');
-  await risco(50);
-  await page.evaluate(() => window.engPlanView('rec'));
+  await riscoNoBanco(50);
   conf(await txt(page, '.ec-kpi-usd b') === 'US$ 807,50' && await txt(page, '.ec-kpi-cogs b') === 'US$ 25,00', 'risco 50%: metade da receita e do COGS', [await txt(page, '.ec-kpi-usd b'), await txt(page, '.ec-kpi-cogs b')]);
-  const pj1 = await page.evaluate(() => JSON.parse(localStorage.getItem('hal_cmt_db_v1')).plannedJobs.find(j => j.well === '7-TST-1-RJS'));
+  pj1 = await jobAqui();
   conf(pj1.riscoRec === 50 && pj1.ppuCons && pj1.ppuCons.quim.length === 1, 'risco gravado na operação e consumo preservado', [pj1.riscoRec]);
   // contingência (chance de acontecer) não pode sobrescrever o risco da receita no arquivo do gerencial
-  await page.click('.db-tab:has-text("Lista")');
-  await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');
+  // (e29: reaberta para marcar a contingência; depois concluída de novo e com o risco de 50% de volta no banco)
+  await reabrirOp('7-TST-1-RJS');
   await page.locator('.eng-modal label:has-text("Operação em contingência") input[type=checkbox]').check();
   await page.click('.eng-modal button:text-is("Salvar")');
   await page.waitForSelector('.eng-modal', {state: 'detached'});
@@ -355,6 +391,19 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   const pacG = JSON.parse(fs.readFileSync(await dlG.path(), 'utf8'));
   const opG = pacG.operacoes.find(o => o.poco === '7-TST-1-RJS');
   conf(opG && opG.risco === 50 && opG.contingencia === true && typeof opG.chanceConting === 'number', 'arquivo do gerencial: operação em contingência mantém o risco da receita (50%)', opG && {risco: opG.risco, cont: opG.contingencia, chance: opG.chanceConting});
+  await page.click('.db-tab:has-text("Lista")');
+  await page.click('tr:has-text("7-TST-1-RJS") button:has-text("Editar")');
+  await page.click('.eng-modal .eng-concluir');
+  await page.waitForSelector('.ec-conc-modal');
+  conf(/está em contingência/.test(await txt(page, '.ec-conc-modal')), 'e29: concluir a operação em contingência avisa que ela deixa de ser contingência');
+  await page.click('.ec-conc-ok');
+  await page.waitForSelector('.ec-cons-modal');
+  await page.click('.ec-cons-ok');
+  await page.waitForTimeout(300);
+  await fecharOp();
+  const pj2 = await jobAqui();
+  conf(pj2.concluida && pj2.ppuCons && pj2.ppuCons.quim.length === 1 && !pj2.concRasc && !pj2.contingencia, 'e29: concluída de novo, sem a contingência, com o consumo lançado', {conc: !!pj2.concluida, cont: pj2.contingencia});
+  await riscoNoBanco(50); // como antes da e29: a concluída com risco 50% (os números dos Indicadores abaixo)
 
   console.log('Página inicial: aba Indicadores (o Gerencial, embutido)');
   await page.click('.eng2-ctbar-sw');
@@ -385,11 +434,11 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   v = await pn();
   conf(pv === 'PppP' && v.usd === 'US$ 1.087,50' && /Q1 – Q4/.test(await fg.textContent('.q-box')), 'quartos Q1 a Q4 (prévia ao passar o cursor) valem no lugar do mês', {pv, usd: v.usd});
   await fg.click('[data-a="limparf"]');
-  const ctTeste = await fg.locator('[data-f="contrato"] option', {hasText: 'Contrato Teste'}).getAttribute('value');
-  await fg.selectOption('[data-f="contrato"]', ctTeste);
+  const ctTeste = (await opcoesTopo(fg, 'contrato')).find(o => o.t.includes('Contrato Teste')).v;
+  await filtroTopo(fg, 'contrato', ctTeste);
   v = await pn();
   conf(v.usd === 'US$ 1.087,50' && v.ops === '2', 'filtro por contrato', v);
-  await fg.selectOption('[data-f="contrato"]', '');
+  await filtroTopo(fg, 'contrato', '');
   console.log('Trocar de aba e voltar');
   await page.click('.fr-tab-cts');
   conf(!(await page.locator('.ec-ger-frame').count()) && await page.locator('.eng2-card').count() > 0, 'aba Contratos: os cartões dos contratos, sem os indicadores');

@@ -187,9 +187,9 @@ const valorDe = (page, sap) => linha(page, sap).locator('input.ec-q-usd').inputV
   await page.locator('.ec-quim-tab tbody tr[data-sap="100003685"] input.ec-q-usd').fill('14');
   await page.click('.ec-quim-salvar');
   await page.click('.ec-quim-modal .modal-close');
-  await abrirCons();
-  conf(await txt(page, '.ec-res-cogs') === 'US$ 140,00' && /US\$ 14,00/.test(await txt(page, '.ec-mat-quim tbody')), 'consumo recalculado com o valor novo: 10 × US$ 14,00 = US$ 140,00', await txt(page, '.ec-res-cogs'));
-  await page.click('.ec-cons-modal .modal-close');
+  // e29: a operação concluída fica travada (sem "Σ Consumo"); o COGS recalculado se vê no pacote dos Indicadores
+  const cg = await page.evaluate(() => { const o = window.engGerDados().pacote.operacoes.find(x => x.poco === '7-QUIM-1-RJS'); return o && o.realizado && o.realizado.cogs.usd; });
+  conf(cg === 140, 'consumo recalculado com o valor novo: 10 × US$ 14,00 = US$ 140,00', cg);
 
   console.log('Exportar dados e base aplicada uma vez');
   const ex = await baixar(page, () => exportarDados(page, '.eng-exportar', ['P&A — Macaé'])) // e20: um .json por contrato;

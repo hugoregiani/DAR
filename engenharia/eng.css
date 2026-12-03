@@ -602,3 +602,39 @@ tr.eng-canc td:last-child{opacity:1}
 .eng-div-noprevisto{background:#961B24;color:#fff}
 .eng-div-nousado{background:#D4DADD;color:#2A2F30}
 .eng-lgd i.eng-lgd-canc{background:#A8AFB5;opacity:.35;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 3px,transparent 3px 6px)}
+/* ===== e29 (pedidos do Hugo, 03/12/2026) ===== */
+/* cor da sonda: quadro menor (10 cores por linha), sempre inteiro na tela, sem rolar */
+.eng-cor-pop{width:auto;max-width:calc(100vw - 16px);max-height:none;overflow:visible;padding:10px 12px;gap:7px}
+.eng-cor-grid{grid-template-columns:repeat(10,22px);gap:5px}
+.eng-cor-sw{width:22px;height:22px;aspect-ratio:auto;border-radius:6px}
+.eng-cor-ajuda{font-size:11px;max-width:275px}
+/* inventário das sondas: valor a bordo (US$) no card e COGS na tabela */
+.ei-card-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;background:var(--surface-3,#F2F4F5);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--ink-2)}
+.ei-card-v b{font-size:15px;color:var(--ink,#2A2F30)}
+.ei-card-v em{font-style:normal;font-size:11px;color:#8A5A00}
+.ei-mat tfoot td,.ei-itens tfoot td{border-top:2px solid var(--line,#D4DADD);background:var(--surface-3,#F2F4F5)}
+.ei-tot-usd,.ei-cogs-t{font-weight:600}
+/* concluir operação: COGS total que a pessoa pode sobrescrever */
+.ec-cogs-tot-w{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}
+input.ec-cogs-tot{width:120px;text-align:right;font-weight:700}
+input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
+.ec-cogs-reset{font-size:11px;padding:2px 7px}
+.ec-cogs-man{font-size:10.5px;color:#961B24;font-weight:700;letter-spacing:.03em}
+/* operação concluída: travada */
+.ec-banner-trava{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.ec-banner .ec-banner-div{font-size:11.5px;padding:3px 10px}
+.eng-div-man{color:#961B24;font-weight:700;margin-left:3px}
+/* exportar: por contrato × arquivo completo */
+.eng-expsel-modo{display:inline-flex;border:1px solid var(--line,#D4DADD);border-radius:10px;overflow:hidden;align-self:flex-start}
+.eng-expsel-modo button{border:0;background:#fff;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink-2)}
+.eng-expsel-modo button+button{border-left:1px solid var(--line,#D4DADD)}
+.eng-expsel-modo button.on{background:#2A2F30;color:#fff;font-weight:700}
+.eng-expsel-completo{font-size:12.5px;line-height:1.45;color:var(--ink-2);background:var(--surface-3,#F2F4F5);border-radius:10px;padding:8px 11px}
+/* página inicial: excluir vários contratos */
+.eng2-excl-barra{background:#FBEAEA;border:1px solid #E8B4B8;border-radius:12px;padding:7px 10px;color:#961B24}
+.eng2-excl-barra b{color:#961B24}
+.eng2-card.eng2-excl{position:relative;padding-left:48px;cursor:pointer}
+.eng2-card.eng2-excl .eng2-menu,.eng2-card.eng2-excl .eng2-go{display:none}
+.eng2-card.eng2-excl-on{outline:2px solid #CC0000;outline-offset:-2px;background:#FFF7F7}
+.eng2-excl-chk{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:24px;height:24px;cursor:pointer}
+.eng2-excl-chk input{width:18px;height:18px;accent-color:#CC0000;cursor:pointer}

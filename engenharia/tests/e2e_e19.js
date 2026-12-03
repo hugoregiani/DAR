@@ -115,7 +115,7 @@ const estiloBarra = (p, id) => p.evaluate(i => { const b = document.querySelecto
   await arrastar(p, m1.r + 3, m1.b + 3, -300, 60);
   const m2 = await caixa(p, '.eng-modal');
   conf(perto(m2.w, m1.w - 300) && perto(m2.h, m1.h + 60), 'pelo canto de baixo à direita: largura e altura juntas', {m1, m2});
-  await p.click('.eng-modal button:has-text("Cancelar")');
+  await p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click(); // e29: a concluída tem "Fechar"
   await p.waitForTimeout(200);
   // o Gerencial embutido (janela "📌 Registrar")
   await p.click('.nav-back-btn');
@@ -247,7 +247,7 @@ const estiloBarra = (p, id) => p.evaluate(i => { const b = document.querySelecto
   await p.waitForSelector('.eng-modal');
   const tit = await p.evaluate(() => document.querySelector('.eng-modal').innerText.slice(0, 300));
   conf(!(await p.locator('.eng-dia-modal').count()) && tit.includes(alvo.well), 'clicar na operação abre a janela dela para editar', tit.slice(0, 120));
-  await p.click('.eng-modal button:has-text("Cancelar")');
+  await p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click();
   await cel.click();
   await p.waitForSelector('.eng-dia-modal');
   await p.click('.eng-dia-nova');
