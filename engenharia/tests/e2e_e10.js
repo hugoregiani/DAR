@@ -186,9 +186,11 @@ const RIG = 'hg_rig_11_norbeviii';
   console.log('Handover: saldo da sonda no e-mail');
   await page.click('.db-tab:has-text("Lista")');
   await page.click('.eng-lista-todas');
-  await page.locator('table.db-table tbody tr', {hasText: 'B-2'}).locator('button:has-text("Editar")').click();
-  await page.waitForSelector('.eng-modal');
-  await page.click('.eng-modal button:has-text("Enviar Handover")');
+  // e30: o handover saiu da janela da operação; o "Handover →" da lista abre a janela nova com a sonda e a operação marcadas
+  await page.locator('table.db-table tbody tr', {hasText: 'B-2'}).locator('button', {hasText: 'Handover'}).first().click();
+  await page.waitForSelector('.eng-hosel');
+  conf(await page.locator('.eng-hosel-op input:checked').count() === 1 && /B-2/.test(await page.locator('.eng-hosel-op.on').innerText()), 'e30: "Handover →" da lista abre com a operação B-2 marcada');
+  await page.click('.eng-hosel-ok');
   await page.waitForSelector('.modal-title:has-text("Enviar Handover")');
   await page.click('button:has-text("Continuar →")');
   await page.waitForSelector('.ho-modal');

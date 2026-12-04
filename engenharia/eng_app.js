@@ -610,7 +610,7 @@
         cc,
         nome
       })
-    }, "⬇ Gerar e-mail (.eml)"))));
+    }, "\u2713 Fechar embarque e gerar o e-mail (.eml)"))));
   };
 
   /* Selo "✉ vN" do handover enviado, usado na lista e no formulário. */
@@ -622,12 +622,15 @@
       title: 'Handover enviado por e-mail em ' + fmtDH(h.email && h.email.em || h.atualizadoEm)
     }, '✉ handover v' + (h.versao || 1));
   };
-  var hoEmailBanner = h => {
+  // e30: na janela da operação (naOperacao) não há mais botão de handover: o banner só aponta para o "✉ Handover" da barra
+  var hoEmailBanner = (h, naOperacao) => {
     if (!h || h.status !== 'email') return null;
     var e = h.email || {};
     return engH("div", {
       className: "hm-banner"
-    }, engH("div", null, engH("b", null, '✉ Handover enviado por e-mail · versão ' + (h.versao || 1)), engH("span", null, fmtDH(e.em || h.atualizadoEm) + ((e.para || []).length ? ' · para ' + e.para.join(', ') : '') + ((e.cc || []).length ? ' · cc ' + e.cc.join(', ') : ''))), engH("button", {
+    }, engH("div", null, engH("b", null, '✉ Handover enviado por e-mail · versão ' + (h.versao || 1)), engH("span", null, fmtDH(e.em || h.atualizadoEm) + ((e.para || []).length ? ' · para ' + e.para.join(', ') : '') + ((e.cc || []).length ? ' · cc ' + e.cc.join(', ') : ''))), naOperacao ? engH("span", {
+      className: "hm-banner-dica"
+    }, "Para revisar, reenviar ou baixar o e-mail de novo: \u2709 Handover na barra (ao lado de \u29C9 Criar template)") : engH("button", {
       className: "btn-o",
       onClick: ev => {
         ev.stopPropagation();
@@ -649,7 +652,7 @@
       className: "msg"
     }, "Nenhum handover enviado"), engH("div", {
       className: "sub"
-    }, "Abra uma opera\xE7\xE3o e use “Enviar Handover →”: no fim sai o e-mail (.eml) para voc\xEA enviar."));
+    }, "Use “\u2709 Handover” na barra (ao lado de “\u29C9 Criar template”): escolha a sonda, marque as opera\xE7\xF5es e no fim sai o e-mail (.eml) para voc\xEA enviar."));
     return engH("div", {
       className: "ho-grid"
     }, lista.map(h => {

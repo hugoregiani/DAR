@@ -29,7 +29,7 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'earl-e29-'));
   const {browser, page: p, errs} = await abrir(ARQ, {w: 1440, h: 1000, hoje: '2026-11-28'});
   await p.waitForSelector('.eng-tools', {timeout: 60000});
   await montar(p);
-  conf(/e29/.test(await p.evaluate(() => EARL_VERSION)), 'versão e29', await p.evaluate(() => EARL_VERSION));
+  conf(Number((/ e(\d+) /.exec(await p.evaluate(() => EARL_VERSION)) || [])[1]) >= 29, 'versão e29 ou mais nova', await p.evaluate(() => EARL_VERSION));
   const fecharOp = async () => {
     const b = p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/});
     if (await b.count()) await b.last().click();

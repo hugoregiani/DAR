@@ -1,0 +1,276 @@
+// e30 (pedidos do Hugo, 04/12/2026):
+// 1) o handover sai da janela da operação e vai para a barra ("✉ Handover", ao lado de "⧉ Criar template");
+// 2) a janela do handover é a do "Fechar embarque por operação" do Painel de Compras: escolhe a sonda, as operações
+//    aparecem embaixo (com caixinha, várias, filtro por mês), prévia do embarque (cada operação, consumo, backup,
+//    a bordo, a embarcar), Excel da prévia, handovers já enviados da sonda (revisar/reenviar, baixar o .eml);
+// 3) continua pedindo SO, WBS e VIDA (de cada operação) antes de enviar; depois os itens e o e-mail (.eml), com a
+//    pré-visualização e os destinatários de sempre, que ficam salvos para os próximos envios;
+// 4) Inventário das sondas: caixinha à esquerda de cada química — a desmarcada sai só da conta financeira (US$);
+//    as quantidades continuam valendo para tudo.
+// Uso: node tests/e2e_e30.js [EARL_Engenharia.html]
+const {abrir} = require('./harness');
+const {montar} = require('../walkthrough/demo');
+const fs = require('fs');
+const path = require('path');
+const ARQ = path.resolve(process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html'));
+let ok = 0, falhas = 0;
+const conf = (c, msg, extra) => { if (c) { ok++; console.log('  ✓ ' + msg); } else { falhas++; console.log('  ✗ ' + msg + (extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 900) : '')); } };
+const f2 = v => 'US$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const num = t => Number(String(t).replace(/[^\d,-]/g, '').replace(',', '.'));
+const perto = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
+const job = (p, id) => p.evaluate(i => loadDB().plannedJobs.find(j => j.id === i), id);
+const decWord = v => v.replace(/=\?UTF-8\?B\?([^?]+)\?=\s*/g, (_, b) => Buffer.from(b, 'base64').toString('utf8'));
+function lerEml(txt) {
+  const [cab, ...resto] = txt.split('\r\n\r\n');
+  const h = {};
+  cab.replace(/\r\n\s+/g, ' ').split('\r\n').forEach(l => { const i = l.indexOf(':'); h[l.slice(0, i).toLowerCase()] = l.slice(i + 1).trim(); });
+  const corpo = resto.join('\r\n\r\n');
+  const partes = {};
+  for (const tipo of ['text/plain', 'text/html']) {
+    const i = corpo.indexOf('Content-Type: ' + tipo);
+    const ini = corpo.indexOf('\r\n\r\n', i) + 4;
+    const fim = corpo.indexOf('\r\n--', ini);
+    partes[tipo] = Buffer.from(corpo.slice(ini, fim).replace(/\r\n/g, ''), 'base64').toString('utf8');
+  }
+  return {h, assunto: decWord(h.subject || ''), texto: partes['text/plain'], html: partes['text/html']};
+}
+async function baixar(page, acao) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), acao()]);
+  const p = await dl.path();
+  return {nome: dl.suggestedFilename(), txt: fs.readFileSync(p, 'utf8'), tam: fs.statSync(p).size};
+}
+
+(async () => {
+  const {browser, page: p, errs} = await abrir(ARQ, {w: 1440, h: 1000, hoje: '2026-11-28'});
+  await p.waitForSelector('.eng-tools', {timeout: 60000});
+  await montar(p);
+  conf(Number((/ e(\d+) /.exec(await p.evaluate(() => EARL_VERSION)) || [])[1]) >= 30, 'versão e30 ou mais nova', await p.evaluate(() => EARL_VERSION));
+  await p.click('.eng2-card:has-text("P&A")');
+  await p.waitForSelector('.gp[data-pj]');
+  const rigTxt = async (sel, re) => (await p.locator(sel + ' option').allTextContents()).find(t => re.test(t));
+  const escolherSonda = async re => { await p.selectOption('.eng-hosel-rig', {label: await rigTxt('.eng-hosel-rig', re)}); await p.waitForTimeout(250); };
+  const opLinha = poco => p.locator('.eng-hosel-op', {hasText: poco});
+  const celula = async (sec, prod, col) => {
+    const cab = await p.locator(sec + ' thead th').allInnerTexts();
+    const i = cab.findIndex(t => t.replace(/\s+/g, ' ').trim().toUpperCase().indexOf(col.toUpperCase()) === 0);
+    return (await p.locator(sec + ' tbody tr', {hasText: prod}).first().locator('td').nth(i).innerText()).trim();
+  };
+
+  console.log('1. "✉ Handover" na barra, ao lado de "⧉ Criar template"; fora da janela da operação');
+  const bt = p.locator('.eng-ho-ab');
+  conf(await bt.count() === 1 && /Handover/.test(await bt.innerText()), 'botão "✉ Handover" na barra');
+  const vizinho = await bt.evaluate(b => (b.nextElementSibling || {}).textContent || '');
+  conf(/Criar template/.test(vizinho), 'fica logo antes do "⧉ Criar template"', vizinho);
+  await p.evaluate(() => window.engAbrirOperacao('dm04'));
+  await p.waitForSelector('.eng-modal .eng-mf');
+  const btsOp = await p.locator('.eng-modal .eng-mf button').allInnerTexts();
+  conf(!btsOp.some(t => /handover/i.test(t)), 'janela da operação sem botão de handover', btsOp);
+  await p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click();
+  await p.waitForTimeout(250);
+
+  console.log('2. Escolher a sonda; as operações aparecem embaixo');
+  await bt.click();
+  await p.waitForSelector('.eng-hosel');
+  conf(/Escolha a sonda/.test(await p.innerText('.eng-hosel-vazio')), 'abre pedindo a sonda');
+  const sondas = await p.locator('.eng-hosel-rig option').allTextContents();
+  conf(sondas.some(t => /NS-32/.test(t)) && sondas.some(t => /NS-45/.test(t)) && !sondas.some(t => /Olinda|NS-38/.test(t)), 'só as sondas do contrato aberto (P&A)', sondas);
+  await escolherSonda(/NS-32/);
+  const ops = await p.locator('.eng-hosel-op').allInnerTexts();
+  conf(ops.length === 2 && /7-ABL-40-RJS/.test(ops[0]) && /7-ABL-44-RJS/.test(ops[1]), 'NS-32: as 2 operações previstas (as concluídas não entram), por data', ops);
+  conf(await p.locator('.eng-hosel-mes').allInnerTexts().then(l => l.join('|').toLowerCase()) === 'nov/2026|dez/2026', 'agrupadas por mês');
+  conf(/Marque as opera/.test(await p.innerText('.eng-hosel')), 'sem operação marcada: pede para marcar');
+  // filtro de meses
+  await p.locator('.eng-hosel-ml label', {hasText: 'dez/2026'}).locator('input').uncheck();
+  conf(await p.locator('.eng-hosel-op').count() === 1, 'desmarcar dez/2026 esconde a operação de dezembro');
+  await p.locator('.eng-hosel-ml label', {hasText: 'dez/2026'}).locator('input').check();
+  // marcar várias
+  await p.locator('.eng-hosel-todas input').check();
+  conf(await p.locator('.eng-hosel-op input:checked').count() === 2, '"Operações" marca todas as da lista');
+  conf(/2 operação\(ões\) marcada\(s\) · nov\/2026, dez\/2026/.test(await p.innerText('.eng-hosel-conta')), 'contador com os meses', await p.innerText('.eng-hosel-conta'));
+  await opLinha('7-ABL-44-RJS').locator('input').uncheck();
+  conf(await p.locator('.eng-hosel-todas input').evaluate(e => e.indeterminate), 'uma desmarcada: "Operações" fica parcial');
+  await opLinha('7-ABL-44-RJS').locator('input').check();
+
+  console.log('3. Prévia do embarque');
+  const ref = await p.evaluate(() => {
+    const d = loadDB(), r = d.rigs.find(x => x.nomePetrobras === 'NS-32' || x.name === 'NS-32');
+    const inv = d.invSondas.find(c => c.id === 'inv_dm1');
+    const q = n => inv.itens.find(i => i.nome.toUpperCase().indexOf(n) === 0);
+    return {halad: q('HALAD-344'), cim: q('CIMENTO CLASS G'), rig: r.id};
+  });
+  const q = (prod, col) => celula('.eng-hosel-quim', prod, col);
+  conf(await q('HALAD-344', '18/11/2026') === '300' && await q('HALAD-344', '15/12/2026') === '300', 'uma coluna por operação (300 em cada)');
+  conf(await q('HALAD-344', 'Consumo total') === '600', 'consumo total 600');
+  conf(await q('HALAD-344', 'Backup') === '100%' && await q('HALAD-344', 'Necessidade') === '1.200', 'backup padrão 100% → necessidade 1.200');
+  conf(num(await q('HALAD-344', 'A bordo')) === ref.halad.qtd, 'a bordo = última contagem do Inventário das sondas (' + ref.halad.qtd + ')', await q('HALAD-344', 'A bordo'));
+  conf(num(await q('HALAD-344', 'A embarcar')) === 1200 - ref.halad.qtd, 'a embarcar = necessidade − a bordo', await q('HALAD-344', 'A embarcar'));
+  conf(await p.locator('.eng-hosel-quim .eng-hosel-emb.on').count() === 2, 'itens a embarcar em destaque');
+  conf(/Inventário das sondas, contagem de 05\/11\/2026/.test(await p.innerText('.eng-hosel-res')), 'diz de onde vem o a bordo');
+  conf(await p.locator('.eng-hosel-cas tbody tr').count() === 1, 'casing equipment na prévia');
+  const xl = await baixar(p, () => p.click('.eng-hosel-xls'));
+  conf(/^Previa handover NS-32 .*\.xlsx$/.test(xl.nome) && xl.tam > 3000, 'Excel da prévia (sem fechar)', xl.nome);
+  conf(await p.locator('.eng-hosel').count() === 1, 'a janela continua aberta depois do Excel');
+  conf(/Handovers enviados desta sonda \(0\)/i.test(await p.innerText('.eng-hosel')), 'nenhum handover enviado ainda');
+
+  console.log('4. SO, WBS e VIDA de cada operação');
+  await p.click('.eng-hosel-ok');
+  await p.waitForSelector('.eng-hoid');
+  conf(await p.inputValue('.eng-hoid-so') === '460100104', 'SO vem da operação que já tinha', await p.inputValue('.eng-hoid-so'));
+  conf(await p.locator('.eng-hoid-op').count() === 2, 'uma linha de VIDA por operação');
+  const vidas = await p.locator('.eng-hoid-op input').evaluateAll(l => l.map(i => i.value));
+  conf(/100104/.test(vidas[0]) && !/\d/.test(vidas[1] || ''), 'VIDA da 1ª operação já preenchida; a 2ª em branco', vidas);
+  conf(await p.locator('.eng-hoid-ok').isDisabled(), 'sem a VIDA da 2ª operação não continua');
+  conf(/Falta o Nº VIDA .*7-ABL-44-RJS/.test(await p.innerText('.eng-hoid')), 'diz qual operação está sem VIDA');
+  await p.click('.eng-hoid-volta');
+  await p.waitForSelector('.eng-hosel');
+  conf(await p.locator('.eng-hosel-op input:checked').count() === 2 && /NS-32/.test(await p.locator('.eng-hosel-rig option:checked').innerText()), '"← Voltar às operações" mantém a sonda e as marcadas');
+  await p.click('.eng-hosel-ok');
+  await p.waitForSelector('.eng-hoid');
+  await p.fill('.eng-hoid-so', '4601009');
+  conf(await p.locator('.eng-hoid-ok').isDisabled() && /exatamente 9 números/.test(await p.innerText('.eng-hoid')), 'SO incompleta não continua');
+  await p.fill('.eng-hoid-so', '460100999');
+  await p.fill('.eng-hoid-wbs', 'BR-123.45');
+  await p.locator('.eng-hoid-op', {hasText: '7-ABL-44-RJS'}).locator('input').fill('654321');
+  conf(!(await p.locator('.eng-hoid-ok').isDisabled()), 'com SO e as VIDAs, libera');
+  await p.click('.eng-hoid-ok');
+  await p.waitForSelector('.ho-modal');
+  const hoTxt = await p.innerText('.ho-modal');
+  conf(/7-ABL-40-RJS/.test(hoTxt) && /7-ABL-44-RJS/.test(hoTxt) && /460100999/.test(hoTxt), 'itens do handover com as 2 operações e a SO');
+
+  console.log('5. Fechar o embarque e gerar o e-mail (.eml)');
+  const pend = await p.locator('.ho-pend').count();
+  conf(pend === 0, 'sem pendências', pend ? await p.locator('.ho-pend').allInnerTexts() : '');
+  await p.click('.ho-modal button:has-text("Continuar para o e-mail")');
+  await p.waitForSelector('.hm-modal');
+  const gerar = p.locator('.hm-gerar');
+  conf(/Fechar embarque e gerar o e-mail \(\.eml\)/.test(await gerar.innerText()), 'botão "✓ Fechar embarque e gerar o e-mail (.eml)"', await gerar.innerText());
+  conf(await p.locator('.hm-prev').count() === 1, 'pré-visualização do e-mail');
+  conf(await gerar.isDisabled(), 'sem destinatário não gera');
+  await p.locator('.hm-tab tr', {hasText: 'logistica.macae@exemplo.com'}).locator('.hm-to').check();
+  await p.locator('.hm-tab tr', {hasText: 'coordenacao.macae@exemplo.com'}).locator('.hm-cc').check();
+  await p.fill('.hm-novo', 'base.macae@exemplo.com');
+  await p.click('.hm-add button:has-text("＋ Para")');
+  const ass = await p.innerText('.hm-assunto');
+  conf(/NS-32/.test(ass) && /SO 460100999/.test(ass), 'assunto com a sonda e a SO', ass);
+  const e1 = await baixar(p, () => gerar.click());
+  const m1 = lerEml(e1.txt);
+  conf(e1.nome.endsWith('.eml') && m1.assunto === ass, '.eml gerado com o assunto mostrado', e1.nome);
+  conf(/logistica\.macae@exemplo\.com/.test(m1.h.to) && /base\.macae@exemplo\.com/.test(m1.h.to) && /coordenacao\.macae@exemplo\.com/.test(m1.h.cc || ''), 'Para e Cc escolhidos', [m1.h.to, m1.h.cc]);
+  conf(/7-ABL-40-RJS/.test(m1.html) && /7-ABL-44-RJS/.test(m1.html) && /H654321/.test(m1.html) && /H100104/.test(m1.html) && /BR-123\.45/.test(m1.html), 'corpo com as 2 operações, as VIDAs e a WBS');
+  await p.waitForTimeout(300);
+  const st = await p.evaluate(() => { const d = loadDB(); return {ho: d.handovers.filter(h => h.status === 'email'), mail: d.hoMail, j4: d.plannedJobs.find(j => j.id === 'dm04'), j6: d.plannedJobs.find(j => j.id === 'dm06')}; });
+  conf(st.ho.length === 1 && st.ho[0].opIds.join() === 'dm04,dm06' && st.ho[0].salesOrder === '460100999', 'um handover com as 2 operações', st.ho.map(h => h.opIds));
+  conf(st.j4.salesOrder === '460100999' && st.j6.salesOrder === '460100999' && st.j6.vida === 'H654321' && st.j4.wbs === 'BR-123.45', 'SO, WBS e VIDA gravadas nas operações', [st.j4.salesOrder, st.j6.vida, st.j4.wbs]);
+  conf(JSON.stringify(st.mail.to) === JSON.stringify(['logistica.macae@exemplo.com', 'base.macae@exemplo.com']) && JSON.stringify(st.mail.cc) === JSON.stringify(['coordenacao.macae@exemplo.com']) && st.mail.emails.includes('base.macae@exemplo.com'), 'destinatários salvos para os próximos envios', st.mail);
+
+  console.log('6. A operação mostra o handover enviado, sem botão; revisar pela barra');
+  await p.evaluate(() => window.engAbrirOperacao('dm04'));
+  await p.waitForSelector('.eng-modal .hm-banner');
+  conf(/versão 1/.test(await p.innerText('.eng-modal .hm-banner')) && await p.locator('.eng-modal .hm-banner-dica').count() === 1, 'banner "Handover enviado · versão 1" com a dica da barra');
+  conf(await p.locator('.eng-modal button', {hasText: /Handover|Baixar o e-mail/}).count() === 0, 'nenhum botão de handover na janela da operação');
+  await p.locator('.eng-modal .eng-mf button', {hasText: /^(Cancelar|Fechar)$/}).last().click();
+  await p.waitForTimeout(250);
+  await bt.click();
+  await p.waitForSelector('.eng-hosel');
+  await escolherSonda(/NS-32/);
+  conf(await p.locator('.eng-hosel-op.dis').count() === 2 && await p.locator('.eng-hosel-op input:disabled').count() === 2, 'as operações com handover aparecem travadas');
+  conf(await p.locator('.eng-hosel-op .hm-tag', {hasText: 'handover v1'}).count() === 2, 'com o selo "✉ handover v1"');
+  conf(await p.locator('.eng-hosel-env tbody tr').count() === 1, '"Handovers enviados desta sonda": 1');
+  const e1b = await baixar(p, () => p.click('.eng-hosel-eml'));
+  conf(lerEml(e1b.txt).assunto === ass && e1b.nome === e1.nome, '"⬇ .eml" baixa o mesmo e-mail');
+  await p.click('.eng-hosel-rev');
+  await p.waitForSelector('.ho-modal');
+  await p.click('.ho-modal button:has-text("Continuar para o e-mail")');
+  await p.waitForSelector('.hm-modal');
+  conf(/ - REV 2$/.test(await p.innerText('.hm-assunto')), 'revisão: assunto termina com "- REV 2"');
+  conf(await p.locator('.hm-to:checked').count() === 2 && await p.locator('.hm-cc:checked').count() === 1, 'revisão: destinatários já marcados');
+  await p.click('.hm-modal .modal-close');
+  await p.waitForTimeout(250);
+  if (await p.locator('.ho-modal').count()) await p.locator('.ho-modal button', {hasText: /^Cancelar$/}).first().click();
+  await p.waitForTimeout(250);
+  conf(!(await p.locator('.overlay .ho-modal, .overlay .hm-modal, .eng-hosel').count()), 'janelas do handover fechadas');
+
+  console.log('7. "Handover" da Lista abre a janela com a sonda e a operação marcadas');
+  await p.click('.db-tab:has-text("Lista")');
+  if (await p.locator('.eng-lista-todas').count()) await p.click('.eng-lista-todas');
+  await p.waitForTimeout(250);
+  await p.locator('tr', {hasText: '7-MRL-15-RJS'}).locator('button', {hasText: 'Handover'}).first().click();
+  await p.waitForSelector('.eng-hosel');
+  conf(/NS-45/.test(await p.locator('.eng-hosel-rig option:checked').innerText()), 'sonda da operação escolhida');
+  conf(await opLinha('7-MRL-15-RJS').locator('input').isChecked() && await p.locator('.eng-hosel-op input:checked').count() === 1, 'a operação já vem marcada (só ela)');
+  conf(/Contingência/.test(await opLinha('7-MRL-15-RJS').innerText()), 'operação em contingência sinalizada');
+  await p.click('.eng-hosel-ok');
+  await p.waitForSelector('.eng-hoid');
+  await p.fill('.eng-hoid-so', '460100555');
+  await p.locator('.eng-hoid-op input').first().fill('555555');
+  await p.click('.eng-hoid-ok');
+  await p.waitForSelector('.ho-modal');
+  await p.click('.ho-modal button:has-text("Continuar para o e-mail")');
+  await p.waitForSelector('.hm-modal');
+  const marcados = await p.locator('.hm-tab tr:has(.hm-to:checked)').allInnerTexts();
+  conf(marcados.length === 2 && /logistica/.test(marcados.join()) && /base\.macae/.test(marcados.join()) && await p.locator('.hm-cc:checked').count() === 1, 'handover novo: os destinatários salvos já vêm marcados', marcados);
+  const e2 = await baixar(p, () => p.click('.hm-gerar'));
+  conf(/SO 460100555/.test(lerEml(e2.txt).assunto), 'segundo handover gerado (NS-45)');
+  await p.waitForTimeout(300);
+
+  console.log('8. Inventário das sondas: caixinha do valor financeiro');
+  await p.click('.db-tab:has-text("Inventário das sondas")');
+  await p.waitForSelector('.ei-mat');
+  const cu = await p.evaluate(s => Number((loadDB().quimicos.find(x => String(x.sap) === String(s)) || {}).usd), ref.halad.sap);
+  const qN45 = await p.evaluate(() => loadDB().invSondas.find(c => c.id === 'inv_dm2').itens.find(i => /^HALAD-344/i.test(i.nome)).qtd);
+  const qTot = ref.halad.qtd + qN45;
+  const V0 = await p.evaluate(() => window.engInvValorAtual());
+  const linha = () => p.locator('.ei-mat tbody tr', {hasText: 'HALAD-344'}).first();
+  conf(await p.locator('.ei-mat tbody .ei-fin-ck').count() === await p.locator('.ei-mat tbody tr').count() && await p.locator('.ei-mat tbody .ei-fin-ck:checked').count() === await p.locator('.ei-mat tbody tr').count(), 'uma caixinha por química, todas marcadas no começo');
+  conf(await p.locator('.ei-mat thead th').first().locator('.ei-fin-todas').count() === 1, 'caixinha "todas" na 1ª coluna do cabeçalho');
+  await linha().locator('.ei-fin-ck').uncheck();
+  await p.waitForTimeout(250);
+  const V1 = await p.evaluate(() => window.engInvValorAtual());
+  conf(perto(V1, V0 - qTot * cu, 0.02), 'desmarcar HALAD-344 tira só ele do valor (US$)', {V0, V1, esperado: V0 - qTot * cu});
+  conf(await linha().evaluate(e => e.classList.contains('ei-fora')) && /fora do valor/.test(await linha().locator('.ei-tot-usd').innerText()), 'linha apagada, "fora do valor" no Total US$');
+  const cab = await p.locator('.ei-mat thead th').allInnerTexts();
+  const iTot = cab.findIndex(t => /^Total$/i.test(t.trim()));
+  conf(num(await linha().locator('td').nth(iTot).innerText()) === qTot, 'a quantidade continua (Total = ' + qTot + ')', await linha().locator('td').nth(iTot).innerText());
+  conf(await p.innerText('.ei-tot-geral') === f2(V1), 'rodapé: valor a bordo sem a química desmarcada', await p.innerText('.ei-tot-geral'));
+  conf((await p.innerText('.ei-kpi-valor')).indexOf(f2(V1)) >= 0, 'KPI "Valor a bordo (US$)" sem a química desmarcada', await p.innerText('.ei-kpi-valor'));
+  conf(/1 fora do valor/.test(await p.locator('.ei-card', {hasText: 'NS-32'}).locator('.ei-card-v').innerText()), 'cartão da sonda: "1 fora do valor"');
+  conf(/1 química\(s\) fora do valor/.test(await p.innerText('.ei-fin-nota')), 'aviso com o número de químicas fora');
+  conf(await p.locator('.ei-fin-todas').evaluate(e => e.indeterminate), '"todas" fica parcial');
+  const fora = await p.evaluate(() => loadDB().engInvFinFora);
+  conf(JSON.stringify(fora) === JSON.stringify(['sap:' + ref.halad.sap]), 'escolha gravada no arquivo', fora);
+  // quantidades continuam valendo: a bordo do handover (NS-45, operação ainda sem handover)
+  await bt.click();
+  await p.waitForSelector('.eng-hosel');
+  await escolherSonda(/NS-45/);
+  await opLinha('7-MRL-20-RJS').locator('input').check();
+  conf(num(await q('HALAD-344', 'A bordo')) === qN45, 'o handover continua usando a quantidade a bordo da química desmarcada (' + qN45 + ')', await q('HALAD-344', 'A bordo'));
+  await p.click('.eng-hosel .eng-mf button:has-text("Cancelar")');
+  // contagem (editor)
+  await p.locator('.ei-card', {hasText: 'NS-32'}).locator('.ei-editar').click();
+  await p.waitForSelector('.ei-itens');
+  const lEd = p.locator('.ei-itens tbody tr').filter({has: p.locator('.ei-nome[value^="HALAD-344"]')}).first();
+  conf(/fora do valor/.test(await lEd.locator('.ei-cogs-t').innerText()), 'na contagem: "fora do valor" na linha');
+  conf(/US\$/.test(await p.innerText('.ei-ed-total')), 'rodapé da contagem com o valor', await p.innerText('.ei-ed-total'));
+  await p.locator('.ei-ed button, .eng-modal button', {hasText: /^(Cancelar|Fechar)$/}).first().click().catch(() => {});
+  await p.waitForTimeout(300);
+  // recarregar: a escolha continua
+  await p.reload();
+  await p.waitForSelector('.eng-tools', {timeout: 60000});
+  if (!(await p.locator('.eng2-ctbar').count())) await p.click('.eng2-card:has-text("P&A")');
+  await p.click('.db-tab:has-text("Inventário das sondas")');
+  await p.waitForSelector('.ei-mat');
+  conf(!(await linha().locator('.ei-fin-ck').isChecked()) && perto(await p.evaluate(() => window.engInvValorAtual()), V1, 0.02), 'depois de recarregar continua fora do valor');
+  await p.locator('.ei-fin-todas').check();
+  await p.waitForTimeout(250);
+  conf(perto(await p.evaluate(() => window.engInvValorAtual()), V0, 0.02) && (await p.evaluate(() => loadDB().engInvFinFora)).length === 0, '"todas" marca de novo: valor volta ao inicial');
+  await p.click('.eng-desfazer');
+  await p.waitForTimeout(300);
+  conf(!(await linha().locator('.ei-fin-ck').isChecked()) && perto(await p.evaluate(() => window.engInvValorAtual()), V1, 0.02), '"↶ Desfazer" volta a escolha anterior');
+  await p.locator('.ei-fin-todas').check();
+  await p.waitForTimeout(250);
+
+  conf(!errs.length, 'sem erros no console', errs);
+  await browser.close();
+  console.log('\n' + ok + ' ok, ' + falhas + ' falha(s)');
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

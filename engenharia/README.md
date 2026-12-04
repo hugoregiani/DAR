@@ -98,6 +98,42 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e30 (04/12/2026) — handover pela barra (sonda → várias operações → fechar embarque → e-mail); inventário: caixinha do valor financeiro
+
+Pedidos do Hugo (código novo em `eng_e30.js`; blocos de patch em `patch_e30.py`; o resto em `eng_app.js`,
+`eng_inventario.js` e `eng.css`). Sem mudança no Gerencial.
+
+- **"✉ Handover" na barra**, ao lado de "⧉ Criar template" (`engHoBotao`, `.eng-ho-ab`). A janela da operação **não tem
+  mais** os botões "Enviar Handover →" / "✉ Handover vN — revisar / reenviar" / "▤ Ver handover"; o banner do handover
+  enviado (`hoEmailBanner(h, true)`) diz para usar o botão da barra (`.hm-banner-dica`).
+- **Janela "Fechar embarque por operação"** (passo novo `hoDraft.step === 'sel'`, `renderEngHoSel`, `.eng-hosel`), a mesma
+  dinâmica do Painel de Compras (Previsão de Embarque › Fechar embarque por operação): escolher a **sonda**
+  (`.eng-hosel-rig`; só sondas com operação prevista do contrato aberto), os **meses** (filtro da lista), as **operações**
+  com caixinha (várias, de vários meses; `.eng-hosel-op`, "Operações" marca/desmarca as da lista), e a **prévia do
+  embarque** pelo próprio `hoCalc`: químicas e casing com uma coluna por operação, consumo total, backup %, necessidade
+  com backup, a bordo (Inventário das sondas ou DAR) e **a embarcar** (em vermelho; "– (coberto)" quando não precisa).
+  "⬇ Excel da prévia (sem fechar)". Embaixo, **"Handovers enviados desta sonda"** (`.eng-hosel-env`) com "✎ Revisar /
+  reenviar" (o fluxo de revisão de sempre) e "⬇ .eml". Operação com handover aparece travada com o selo "✉ handover vN".
+  Operações de contratos diferentes não vão no mesmo handover (aviso e botão travado). Não entram: concluídas,
+  canceladas, sem sonda e as de disponibilidade (HI).
+- **SO, WBS e VIDA antes de enviar** (passo `'id'`, agora `renderEngHoId`, `.eng-hoid`): SO (9 números) obrigatória, WBS
+  opcional e o **Nº VIDA de cada operação** marcada (as que exigem). Vêm preenchidos com o que as operações já têm.
+  "← Voltar às operações".
+- Depois, os itens (backup, solicitado, lotes) e o e-mail de sempre (pré-visualização, destinatários, assinatura). O
+  botão final é **"✓ Fechar embarque e gerar o e-mail (.eml)"**. Para/Cc e a lista de e-mails **ficam salvos**
+  (`db.hoMail`) e vêm marcados no próximo handover.
+- O "Handover →" da Lista e o `abrirHandover` de uma operação ainda sem handover abrem a janela nova com a sonda e a
+  operação já marcadas (`engHoAbrirSel`); com handover, abrem a revisão como antes. `window.engHoAbrir(rigId)` (testes).
+- **Inventário das sondas — caixinha do valor financeiro** (`eng_inventario.js`): na tabela "Inventário atual", uma
+  caixinha à esquerda de cada química (`.ei-fin-ck`; a do cabeçalho `.ei-fin-todas` marca/desmarca as da lista). A
+  desmarcada sai **só da conta em US$** (`engInvValor` pula; `fora` conta quantas): cartão da sonda ("N fora do valor"),
+  KPI "Valor a bordo (US$)", rodapé da tabela e da contagem, Excel (coluna "No valor (US$)") e os Indicadores
+  (`pacote.inventario[].valorUsd`; os itens levam `foraDoValor`). As **quantidades** de todas continuam valendo para tudo
+  (handover, a bordo, Painel de Compras, planilhas). A escolha fica no arquivo: `db.engInvFinFora` (chaves
+  `'sap:<SAP>'` ou `'nome:<nome normalizado>'`); desfazer (Ctrl+Z) vale.
+- Teste novo: `tests/e2e_e30.js`. Testes antigos ajustados (o handover saiu da janela da operação): `e2e_engenharia`,
+  `e2e_e10`, `e2e_seguranca`; a coluna das caixinhas no inventário: `e2e_inventario`; a versão: `e2e_e29`.
+
 ### e29 + Gerencial g28 (03/12/2026) — números com ponto, COGS final na conclusão, concluída travada, inventário em US$, filtros com caixinhas, excluir vários contratos, arquivo completo
 
 Pedidos do Hugo (código novo em `eng_e29.js`; blocos de patch em `patch_e29.py`; o resto nos módulos de sempre):

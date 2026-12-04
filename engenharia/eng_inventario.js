@@ -646,7 +646,13 @@
         className: "ec-num ei-cogs-u"
       }, cu != null ? fmtPUSD(cu) : '—'), engH("td", {
         className: "ec-num ei-cogs-t"
-      }, cu != null && q != null ? fmtUSD(q * cu) : '—'), engH("td", null, engH("button", {
+      }, !engInvNoValor({
+        sap: String(l.sap || '').trim(),
+        nome: l.nome
+      }) ? engH("span", {
+        className: "ei-fora-txt",
+        title: "Desmarcada no Invent\xE1rio atual: fora do valor (US$); a quantidade continua valendo"
+      }, "fora do valor") : cu != null && q != null ? fmtUSD(q * cu) : '—'), engH("td", null, engH("button", {
         className: "btn-o ei-tirar",
         title: "Tirar o produto da contagem",
         style: {
@@ -710,14 +716,37 @@
     });
     return c ? engNum(c.usd) : null;
   };
+  /* e30 (pedido do Hugo, 04/12/2026): caixinha à esquerda de cada química no "Inventário atual" — a desmarcada sai só da
+     conta financeira (o valor em US$ do inventário da sonda: cartão, KPI, rodapé, Indicadores). As quantidades de todas,
+     marcadas ou não, continuam valendo para tudo (handover, a bordo, Painel de Compras, planilhas). A escolha fica no
+     arquivo (db.engInvFinFora: lista de chaves 'sap:<SAP>' ou 'nome:<nome normalizado>'). */
+  var engInvFinChave = i => String(i && i.sap || '').trim() ? 'sap:' + String(i.sap).trim() : 'nome:' + normNome(i && i.nome || '');
+  var engInvForaS = new Set(Array.isArray(db.engInvFinFora) ? db.engInvFinFora : []);
+  var engInvNoValor = i => !engInvForaS.has(engInvFinChave(i));
+  var engInvFinMarcar = (itens, noValor) => updateDB(d => {
+    var f = new Set(Array.isArray(d.engInvFinFora) ? d.engInvFinFora : []);
+    itens.forEach(i => {
+      var k = engInvFinChave(i);
+      if (noValor) f.delete(k);else f.add(k);
+    });
+    return {
+      ...d,
+      engInvFinFora: [...f].sort()
+    };
+  });
   var engInvValor = c => (c && c.itens || []).reduce((a, i) => {
-    var q = Number(i.qtd) || 0,
-      u = engInvCogsU(i);
+    var q = Number(i.qtd) || 0;
+    if (!engInvNoValor(i)) {
+      if (q) a.fora++; // e30: fora da conta financeira (a quantidade continua)
+      return a;
+    }
+    var u = engInvCogsU(i);
     if (u != null) a.u += q * u;else if (q) a.sem++;
     return a;
   }, {
     u: 0,
-    sem: 0
+    sem: 0,
+    fora: 0
   });
   /* e29/g28: as contagens das sondas dos contratos, com o COGS (US$) de cada produto e o valor da contagem, vão no pacote
      dos Indicadores (gráficos de inventário). Cada contagem leva os contratos (do pacote) a que a sonda pertence. */
@@ -751,7 +780,8 @@
           nome: i.nome || '',
           unid: i.unid || '',
           qtd: Number(i.qtd) || 0,
-          cogsUsd: engInvCogsU(i)
+          cogsUsd: engInvCogsU(i),
+          foraDoValor: !engInvNoValor(i) || undefined // e30
         })),
         valorUsd: engR4(v.u),
         semCogs: v.sem
@@ -794,6 +824,7 @@
     var qb = normNome(engInv.busca);
     var linhas = [...prod.values()].filter(p => (!qb || normNome(p.sap + ' ' + p.nome).includes(qb)) && (!engInv.soSaldo || Object.values(p.q).some(v => v))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
     var comCont = ults.filter(x => x.c);
+    var nFora = linhas.filter(p => !engInvNoValor(p)).length; // e30
     var setI = patch => setEngInv(x => ({
       ...x,
       ...patch
@@ -807,7 +838,7 @@
       }
     }, "Invent\xE1rio real dos produtos qu\xEDmicos a bordo de cada sonda", ctSel ? ' do contrato ' + ctSel.name : ' dos contratos', ". Cada contagem fica guardada com a data e o respons\xE1vel; a mais recente \xE9 o invent\xE1rio atual. O Painel de Compras usa esse invent\xE1rio (no lugar da aba DAR do Forecast) pelo arquivo de “⬇ Exportar planilhas”."), engH("div", {
       className: "ec-kpis"
-    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), 'na última contagem de cada sonda', 'ei-kpi-prod'), engKpi('Valor a bordo (US$)', fmtUSD(ults.reduce((a, x) => a + (x.c ? engInvValor(x.c).u : 0), 0)), 'última contagem × COGS do Banco de Dados', 'ei-kpi-valor')), engH("div", {
+    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), 'na última contagem de cada sonda', 'ei-kpi-prod'), engKpi('Valor a bordo (US$)', fmtUSD(ults.reduce((a, x) => a + (x.c ? engInvValor(x.c).u : 0), 0)), engInvForaS.size ? 'só as químicas marcadas no Inventário atual' : 'última contagem × COGS do Banco de Dados', 'ei-kpi-valor')), engH("div", {
       className: "ec-bar"
     }, engH("select", {
       className: "sel ei-outra",
@@ -859,7 +890,9 @@
         return engH("div", {
           className: "ei-card-v",
           title: 'Quantidade a bordo × COGS (US$) do Banco de Dados, na última contagem'
-        }, engH("span", null, "Invent\xE1rio a bordo"), engH("b", null, fmtUSD(v.u)), v.sem ? engH("em", null, v.sem + ' produto(s) sem COGS') : null);
+        }, engH("span", null, "Invent\xE1rio a bordo"), engH("b", null, fmtUSD(v.u)), v.sem ? engH("em", null, v.sem + ' produto(s) sem COGS') : null, v.fora ? engH("em", {
+          className: "ei-card-fora"
+        }, v.fora + ' fora do valor') : null);
       })(), engH("div", {
         className: "ei-card-b"
       }, engH("button", {
@@ -913,15 +946,36 @@
       }
     }), engH("button", {
       className: "btn-o",
-      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['SAP', 'Produto', 'Unidade', 'COGS unit. US$', ...comCont.map(x => engRigCod(x.r)), 'Total', 'Total US$'], ['', '', 'Data da contagem', '', ...comCont.map(x => fmtD(x.c.data)), '', ''], ...linhas.map(p => {
-        var t = comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0);
-        return [p.sap, p.nome, p.unid, p.u != null ? p.u : '', ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), t, p.u != null ? engR4(t * p.u) : ''];
-      }), ['', 'Valor a bordo (US$)', '', '', ...comCont.map(x => engR4(engInvValor(x.c).u)), '', engR4(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))]], [12, 40, 12, 12, ...comCont.map(() => 12), 12, 14]]])
+      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['No valor (US$)', 'SAP', 'Produto', 'Unidade', 'COGS unit. US$', ...comCont.map(x => engRigCod(x.r)), 'Total', 'Total US$'], ['', '', '', 'Data da contagem', '', ...comCont.map(x => fmtD(x.c.data)), '', ''], ...linhas.map(p => {
+        var t = comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0),
+          nv = engInvNoValor(p);
+        return [nv ? 'Sim' : 'Não', p.sap, p.nome, p.unid, p.u != null ? p.u : '', ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), t, nv && p.u != null ? engR4(t * p.u) : ''];
+      }), ['', '', 'Valor a bordo (US$)', '', '', ...comCont.map(x => engR4(engInvValor(x.c).u)), '', engR4(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))]], [10, 12, 40, 12, 12, ...comCont.map(() => 12), 12, 14]]])
     }, "⬇ Excel desta tabela")), engH("div", {
+      className: "eng-help ei-fin-nota",
+      style: {
+        marginTop: 0
+      }
+    }, "A caixinha \xE0 esquerda de cada qu\xEDmica diz se ela entra no ", engH("b", null, "valor financeiro"), " do invent\xE1rio (US$). Desmarcada, sai s\xF3 da conta em US$: a quantidade continua valendo para tudo (handover, a bordo, Painel de Compras, planilhas).", nFora ? engH("b", {
+      className: "ei-fin-nfora"
+    }, ' ' + nFora + ' química(s) fora do valor.') : null), engH("div", {
       className: "tbl-scroll ec-mat-wrap ei-mat-wrap"
     }, engH("table", {
       className: "db-table ei-mat"
-    }, engH("thead", null, engH("tr", null, engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), engH("th", {
+    }, engH("thead", null, engH("tr", null, engH("th", {
+      className: "ei-fin-th",
+      title: "Entra no valor financeiro (US$) do invent\xE1rio"
+    }, engH("input", {
+      type: "checkbox",
+      className: "ei-fin-todas",
+      checked: linhas.length > 0 && nFora === 0,
+      ref: el => {
+        if (el) el.indeterminate = nFora > 0 && nFora < linhas.length;
+      },
+      disabled: !linhas.length,
+      title: "Marcar ou desmarcar todas as qu\xEDmicas da lista no valor (US$)",
+      onChange: e => engInvFinMarcar(linhas, e.target.checked)
+    })), engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), engH("th", {
       className: "ec-num"
     }, "COGS unit. US$"), comCont.map(x => engH("th", {
       key: x.r.id,
@@ -933,25 +987,41 @@
       className: "ec-num"
     }, "Total"), engH("th", {
       className: "ec-num"
-    }, "Total US$"))), engH("tbody", null, linhas.map(p => engH("tr", {
-      key: p.sap
-    }, engH("td", null, p.sap), engH("td", null, p.nome), engH("td", null, p.unid), engH("td", {
-      className: "ec-num"
-    }, p.u != null ? fmtPUSD(p.u) : '—'), comCont.map(x => engH("td", {
-      key: x.r.id,
-      className: "ec-num"
-    }, p.q[x.r.id] != null ? fmtNum(p.q[x.r.id]) : '')), engH("td", {
-      className: "ec-num"
-    }, engH("b", null, fmtNum(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0)))), engH("td", {
-      className: "ec-num ei-tot-usd"
-    }, p.u != null ? fmtUSD(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0) * p.u) : '—'))), !linhas.length && engH("tr", null, engH("td", {
-      colSpan: comCont.length + 6,
+    }, "Total US$"))), engH("tbody", null, linhas.map(p => {
+      var nv = engInvNoValor(p); // e30
+      return engH("tr", {
+        key: p.sap,
+        className: nv ? undefined : 'ei-fora'
+      }, engH("td", {
+        className: "ei-fin"
+      }, engH("input", {
+        type: "checkbox",
+        className: "ei-fin-ck",
+        checked: nv,
+        title: nv ? 'Entra no valor (US$) do inventário — desmarque para tirar só da conta financeira' : 'Fora do valor (US$) do inventário — a quantidade continua valendo',
+        onChange: e => engInvFinMarcar([p], e.target.checked)
+      })), engH("td", null, p.sap), engH("td", null, p.nome), engH("td", null, p.unid), engH("td", {
+        className: "ec-num"
+      }, p.u != null ? fmtPUSD(p.u) : '—'), comCont.map(x => engH("td", {
+        key: x.r.id,
+        className: "ec-num"
+      }, p.q[x.r.id] != null ? fmtNum(p.q[x.r.id]) : '')), engH("td", {
+        className: "ec-num"
+      }, engH("b", null, fmtNum(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0)))), engH("td", {
+        className: "ec-num ei-tot-usd"
+      }, !nv ? engH("span", {
+        className: "ei-fora-txt"
+      }, "fora do valor") : p.u != null ? fmtUSD(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0) * p.u) : '—'));
+    }), !linhas.length && engH("tr", null, engH("td", {
+      colSpan: comCont.length + 7,
       className: "ec-vazio"
     }, "Nenhum produto com esse filtro."))), engH("tfoot", null, engH("tr", {
       className: "ei-mat-valor"
     }, engH("td", {
-      colSpan: 4
-    }, engH("b", null, "Valor a bordo (US$)")), comCont.map(x => engH("td", {
+      colSpan: 5
+    }, engH("b", null, "Valor a bordo (US$)"), nFora ? engH("span", {
+      className: "ei-fin-rod"
+    }, ' (sem as ' + nFora + ' química(s) desmarcada(s))') : null), comCont.map(x => engH("td", {
       key: x.r.id,
       className: "ec-num"
     }, engH("b", null, fmtUSD(engInvValor(x.c).u)))), engH("td", null), engH("td", {

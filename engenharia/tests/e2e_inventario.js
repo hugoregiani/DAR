@@ -164,8 +164,8 @@ const arqX = (nome, b64) => ({name: nome, mimeType: 'application/vnd.openxmlform
 
   console.log('Matriz do inventário atual');
   const cab = await page.$$eval('.ei-mat thead th', x => x.map(e => e.textContent));
-  conf(cab.join('|') === 'SAP|Produto|Unid.|COGS unit. US$|NS-32 - Norbe VIII07/11/2026|NS-38 - Takatsugu J08/11/2026|NS-60 - Deepwater Aquila08/11/2026|Total|Total US$', 'colunas: COGS unitário (e29), sondas com contagem (com a data), total e total em US$ (e29)', cab);
-  const musol = await page.$$eval('.ei-mat tbody tr', trs => trs.map(t => [...t.children].map(c => c.textContent)).find(l => l[0] === '100003837'));
+  conf(cab.join('|') === '|SAP|Produto|Unid.|COGS unit. US$|NS-32 - Norbe VIII07/11/2026|NS-38 - Takatsugu J08/11/2026|NS-60 - Deepwater Aquila08/11/2026|Total|Total US$', 'colunas: caixinha do valor (e30), COGS unitário (e29), sondas com contagem (com a data), total e total em US$ (e29)', cab);
+  const musol = await page.$$eval('.ei-mat tbody tr', trs => trs.map(t => [...t.children].slice(1).map(c => c.textContent)).find(l => l[0] === '100003837')); // e30: a 1ª coluna é a caixinha do valor
   conf(JSON.stringify(musol) === JSON.stringify(['100003837', 'MUSOL E', 'gal', 'US$ 11,57', '28', '70', '33', '131', 'US$ 1.515,67']), 'MUSOL E: 28 (última da NS-32) + 70 + 33 = 131; × US$ 11,57 = US$ 1.515,67', musol);
   await page.fill('.ei-busca', 'halad');
   conf((await page.$$eval('.ei-mat tbody tr', x => x.length)) === 1, 'busca filtra a matriz');

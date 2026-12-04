@@ -45,6 +45,21 @@ async function escolher(page, titulo, busca, qtds) {
   const n = await q.count();
   for (let i = 0; i < qtds.length; i++) await q.nth(n - qtds.length + i).fill(String(qtds[i]));
 }
+// e30: o handover saiu da janela da operação e foi para a barra ("✉ Handover"): salva a operação, abre a janela,
+// escolhe a sonda e marca só a operação do poço; para no passo "Enviar Handover" (SO, WBS e VIDA).
+async function handoverPelaBarra(page, sonda, poco) {
+  await page.click('.eng-modal .eng-mf button:text-is("Salvar")');
+  await page.waitForSelector('.eng-modal', {state: 'detached'});
+  await page.click('.eng-ho-ab');
+  await page.waitForSelector('.eng-hosel');
+  const op = (await page.locator('.eng-hosel-rig option').allTextContents()).find(t => sonda.test(t));
+  await page.selectOption('.eng-hosel-rig', {label: op});
+  await page.waitForTimeout(200);
+  for (const c of await page.locator('.eng-hosel-op input:checked').all()) await c.uncheck();
+  await page.locator('.eng-hosel-op', {hasText: poco}).locator('input').check();
+  await page.click('.eng-hosel-ok');
+  await page.waitForSelector('.eng-hoid');
+}
 const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.locator('label', {hasText: rot})}).first();
 
 (async () => {
@@ -82,7 +97,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await escolher(page, 'Equipamentos', '', [1]);
   await page.fill('.eng-modal textarea[placeholder^="Particularidades"]', 'Poço com perda parcial na fase anterior.');
   await foto(page, '03_operacao');
-  await page.click('.eng-modal button:has-text("Enviar Handover")');
+  await handoverPelaBarra(page, /NS-32/, '7-MRL-99-RJS');
 
   console.log('Handover');
   await page.waitForSelector('.modal-title:has-text("Enviar Handover")');
@@ -181,7 +196,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await page.click('tr:has-text("7-MRL-99-RJS") button:has-text("Editar")');
   await page.waitForSelector('.eng-modal .hm-banner');
   conf(/versão 2/.test(await page.innerText('.eng-modal .hm-banner')), 'operação mostra "Handover enviado por e-mail · versão 2"');
-  conf(await page.locator('.eng-modal button', {hasText: 'Handover v2 — revisar / reenviar'}).count() === 1, 'botão "✉ Handover v2 — revisar / reenviar"');
+  conf(await page.locator('.eng-modal button', {hasText: /Handover|Baixar o e-mail/}).count() === 0 && /Handover na barra/.test(await page.innerText('.eng-modal .hm-banner-dica')), 'e30: sem botão de handover na operação; o banner aponta para o "✉ Handover" da barra');
   await page.click('.eng-modal button:has-text("Cancelar")');
 
   console.log('Exportar dados');
@@ -231,7 +246,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await fld(page, 'Tipo de operação').locator('select').selectOption({label: 'Bombeio'});
   await fld(page, 'Sales Order').locator('input').fill('460987654');
   await escolher(page, 'Pessoal', '', [1]);
-  await page.click('.eng-modal button:has-text("Enviar Handover")');
+  await handoverPelaBarra(page, /SPT-TESTE/, '7-CP-10-BA');
   await page.click('button:has-text("Continuar →")');
   await page.click('.ho-modal button:has-text("Continuar para o e-mail")');
   await page.waitForSelector('.hm-modal');

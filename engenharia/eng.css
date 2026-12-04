@@ -638,3 +638,45 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .eng2-card.eng2-excl-on{outline:2px solid #CC0000;outline-offset:-2px;background:#FFF7F7}
 .eng2-excl-chk{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:24px;height:24px;cursor:pointer}
 .eng2-excl-chk input{width:18px;height:18px;accent-color:#CC0000;cursor:pointer}
+/* e30: handover pela barra — sonda → operações (várias) → prévia do embarque (como o "Fechar embarque por operação" do Painel de Compras) */
+.eng-hosel{width:1080px;display:flex;flex-direction:column}
+.eng-hosel-top{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin:6px 0 10px}
+.eng-hosel-top .fld{min-width:260px;margin:0}
+.eng-hosel-meses{flex:1;min-width:240px}
+.eng-hosel-ml{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:6px}
+.eng-hosel-vazio{padding:22px;text-align:center;color:var(--ink-3);font-size:13px;background:var(--surface);border:1px dashed var(--line);border-radius:12px}
+.eng-hosel-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 6px}
+.eng-hosel-conta{font-size:12px;color:var(--ink-2)}
+.eng-hosel-ops{background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:300px;overflow-y:auto;padding:4px 0}
+.eng-hosel-mes{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);padding:8px 14px 3px}
+.eng-hosel-op{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px;font-size:13px;cursor:pointer;border-top:1px solid var(--line)}
+.eng-hosel-op:hover{background:var(--surface-2)}
+.eng-hosel-op.on{background:#FFF4F4}
+.eng-hosel-op.dis{cursor:default;color:var(--ink-3)}
+.eng-hosel-op input{width:16px;height:16px;accent-color:#CC0000;flex:none}
+.eng-hosel-opt{flex:1;min-width:200px}
+.eng-hosel-ct{font-size:11px;color:var(--ink-3)}
+.eng-hosel-op .eng-cont-pill,.eng-hosel-op .hm-tag{margin:0}
+.eng-hosel-cts{margin-top:8px}
+.eng-hosel-res{margin-top:0}
+.eng-hosel-sec{margin-bottom:12px}
+.eng-hosel-st{font-size:12.5px;font-weight:700;color:var(--ink);margin:6px 0 4px}
+.eng-hosel-prev th,.eng-hosel-prev td{font-size:11.5px;padding:5px 8px}
+.eng-hosel-thop{font-weight:500;color:var(--ink-3);font-size:10px;display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.eng-hosel-emb{color:var(--ink-3);white-space:nowrap}
+.eng-hosel-emb.on{color:#CC0000;font-weight:700}
+.eng-hosel-env th,.eng-hosel-env td{font-size:11.5px;padding:5px 8px}
+.eng-hosel-env .btn-o{font-size:11px;padding:3px 9px}
+.eng-hoid-ops{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.eng-hoid-op{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.eng-hoid-opt{flex:1;min-width:200px;font-size:12.5px;color:var(--ink)}
+.hm-banner-dica{font-size:11.5px;color:var(--ink-2);font-style:italic;max-width:340px}
+/* e30: inventário — caixinha "entra no valor (US$)" por química */
+.ei-fin-th,.ei-fin{width:28px;text-align:center}
+.ei-fin input,.ei-fin-th input{width:15px;height:15px;accent-color:#CC0000;cursor:pointer}
+.ei-mat tr.ei-fora td{color:var(--ink-3)}
+.ei-mat tr.ei-fora td.ei-fin{color:inherit}
+.ei-fora-txt{font-size:10.5px;font-style:italic;color:var(--ink-3);white-space:nowrap}
+.ei-card-fora{color:var(--ink-3)}
+.ei-fin-rod{font-weight:400;font-size:11px;color:var(--ink-2)}
+.ei-fin-nfora{color:#8A5A00}
