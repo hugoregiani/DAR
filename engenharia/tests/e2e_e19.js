@@ -98,9 +98,12 @@ const estiloBarra = (p, id) => p.evaluate(i => { const b = document.querySelecto
   await p.waitForTimeout(150);
   let r7 = await caixa(p, '.ec-imp-dados');
   conf(perto(r7.w, r0.w) && !(await p.getAttribute('.ec-imp-dados', 'data-engrz')), 'duplo clique na borda: volta ao tamanho normal', {r0, r7});
-  await p.mouse.click(5, 500); // clicar fora (sem arrastar) ainda fecha esta janela, como antes
+  await p.mouse.click(5, 500); // e33 (pedido do Hugo): clicar fora não fecha mais nenhuma janela; só os botões
   await p.waitForTimeout(200);
-  conf(!(await p.locator('.ec-imp-dados').count()), 'clicar fora (sem arrastar) continua fechando as janelas que já fechavam assim');
+  conf(await p.locator('.ec-imp-dados').count() === 1, 'clicar fora (sem arrastar) não fecha a janela (e33: só pelos botões)');
+  await p.click('.ec-imp-dados .modal-close');
+  await p.waitForTimeout(150);
+  conf(!(await p.locator('.ec-imp-dados').count()), 'o × fecha a janela');
   // a janela da operação (o corpo acompanha a altura)
   await p.click('.eng2-card.eng2-hero');
   await p.click('.db-tab:has-text("Lista")');

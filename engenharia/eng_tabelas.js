@@ -253,6 +253,7 @@
   /* ---- painel ▾ (como o do Gerencial) ---- */
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
   var fecharPop = function () { var p = document.getElementById('etfPop'); if (p) p.remove(); };
+  (window.engFundoPops = window.engFundoPops || []).push(fecharPop); // e33: o clique no fundo escuro da janela fecha o painel
   var abrirPop = function (t, ci, btn) {
     var aberto = document.getElementById('etfPop');
     if (aberto && aberto._alvo === t && aberto._ci === ci) { fecharPop(); return; }

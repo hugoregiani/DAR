@@ -55,20 +55,19 @@
     title: "Handover para o campo: escolha a sonda, marque as opera\xE7\xF5es (uma ou v\xE1rias), confira o embarque e gere o e-mail (.eml)",
     onClick: () => engHoAbrirSel(null, planF && Array.isArray(planF.rig) && planF.rig.length === 1 ? planF.rig[0] : '')
   }, "✉ Handover");
-  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome; ":cont" =
-  // operação em contingência). e32: {f: firme, c: contingência da linha} (a contingência da química/casing é o outro
-  // cenário do produto, na mesma linha)
+  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome).
+  // e32: {f: firme, c: contingência da linha} (a contingência da química/casing é o outro cenário do produto, na mesma
+  // linha). e33: a operação inteira em contingência também vai em "c", na mesma linha (antes: linha ":cont" separada)
   var engHoQtdOp = (j, campo, pref) => {
     var o = {};
     (j[campo] || []).forEach(n => {
-      var k0 = n && (n.sap || n.name) ? pref + (n.sap || normNome(n.name)) : '';
-      if (!k0) return;
-      var k = k0 + (j.contingencia ? ':cont' : '');
+      var k = n && (n.sap || n.name) ? pref + (n.sap || normNome(n.name)) : '';
+      if (!k) return;
       var x = o[k] || (o[k] = {
         f: 0,
         c: 0
       });
-      if (n.cont) x.c += parseFloat(n.qty) || 0;else x.f += parseFloat(n.qty) || 0;
+      if (n.cont || j.contingencia) x.c += parseFloat(n.qty) || 0;else x.f += parseFloat(n.qty) || 0;
     });
     return o;
   };
@@ -149,11 +148,6 @@
       pjId: selOps[0].id,
       base: selOps[0]
     }) : null;
-    var qOps = selOps.map(j => ({
-      j,
-      q: engHoQtdOp(j, 'chems', 'q:'),
-      c: engHoQtdOp(j, 'casingNeeds', 'c:')
-    }));
     var tog = id => set({
       opIds: sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]
     });
@@ -176,66 +170,7 @@
         opIds: selOps.map(j => j.id)
       }));
     };
-    var excelPrevia = () => {
-      if (!c) return;
-      var cab = ['SAP', 'Produto', 'Unidade', ...qOps.map(o => engHoOpRot(o.j)), 'Consumo total (firme)', 'Contingência (sem backup)', 'Backup %', 'Necessidade c/ backup', 'A bordo', 'A embarcar'];
-      // e32: a célula da operação é o firme (número) ou o texto "50 · cont. 80" quando há contingência
-      var celX = v => !v ? '' : v.c ? engHoQtdTxt(v) : v.f || '';
-      var lin = (l, k) => l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...qOps.map(o => celX(o[k][q.key])), q.previsto, Number(q.contQ) || '', q.backup, q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0]);
-      var larg = [12, 40, 9, ...qOps.map(() => 22), 13, 14, 10, 18, 11, 12];
-      engBaixarXlsx('Previa handover ' + (engRigCod(rig) || 'sonda') + ' ' + todayStr(), [['Químicas', [cab, ...lin(c.quim, 'q')], larg], ['Casing', [cab, ...lin(c.cas, 'c')], larg], ['Operações', [['Sonda', 'Data', 'Poço', 'Título', 'Operação', 'Contrato', 'Contingência'], ...selOps.map(j => [rigFmt(rig), j.date ? fmtD(j.date) : '', j.well || '', engTitOp(j), tipoTxt(j) || j.tipoOp || '', (ctDoJob(j) || {}).name || j.contratoLabel || '', j.contingencia ? 'Sim' : 'Não'])], [24, 12, 18, 30, 26, 30, 13]]]);
-    };
-    var tabela = (tit, linhas, k, cls) => engH("div", {
-      className: 'eng-hosel-sec ' + cls
-    }, engH("div", {
-      className: "eng-hosel-st"
-    }, tit + ' (' + linhas.length + ')'), linhas.length ? engH("div", {
-      className: "tbl-scroll"
-    }, engH("table", {
-      className: "db-table eng-hosel-prev"
-    }, engH("thead", null, engH("tr", null, engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), qOps.map(o => engH("th", {
-      key: o.j.id,
-      className: "ec-num",
-      title: engHoOpRot(o.j)
-    }, o.j.date ? fmtD(o.j.date) : '—', engH("br", null), engH("span", {
-      className: "eng-hosel-thop"
-    }, engNomeOp(o.j)))), engH("th", {
-      className: "ec-num"
-    }, "Consumo total"), engH("th", {
-      className: "ec-num"
-    }, "Backup %"), engH("th", {
-      className: "ec-num"
-    }, "Necessidade c/ backup"), engH("th", {
-      className: "ec-num"
-    }, "A bordo"), engH("th", {
-      className: "ec-num"
-    }, "A embarcar"))), engH("tbody", null, linhas.map(q => {
-      var emb = Number(q.solicitado) || 0;
-      return engH("tr", {
-        key: q.key,
-        className: q.cont ? 'ho-cont' : ''
-      }, engH("td", {
-        className: "mono"
-      }, q.sap || '—'), engH("td", null, q.produto, q.cont && engH("span", {
-        className: "eng-cont-pill"
-      }, "conting\xEAncia")), engH("td", null, q.uom || ''), qOps.map(o => engH("td", {
-        key: o.j.id,
-        className: "ec-num"
-      }, engHoQtdTxt(o[k][q.key]) || '–')), engH("td", {
-        className: "ec-num"
-      }, fmtNum(q.previsto), engCenTag(q)), engH("td", {
-        className: "ec-num"
-      }, fmtNum(q.backup) + '%'), engH("td", {
-        className: "ec-num"
-      }, fmtNum(q.necessidade)), engH("td", {
-        className: "ec-num"
-      }, q.aBordo != null ? fmtNum(q.aBordo) : '—'), engH("td", {
-        className: 'ec-num eng-hosel-emb' + (emb > 0 ? ' on' : '')
-      }, emb > 0 ? fmtNum(emb) : '– (coberto)'));
-    })))) : engH("div", {
-      className: "eng-help"
-    }, 'Nenhum item previsto nas operações marcadas.'));
-    var nEmb = c ? c.quim.concat(c.cas).filter(q => Number(q.solicitado) > 0).length : 0;
+    var excelPrevia = () => c && engHoPreviaXls(c); // e33: com o pior cenário e o COGS a embarcar
     return engH("div", {
       className: "overlay",
       style: {
@@ -351,9 +286,7 @@
       className: "hm-sec ec-sec"
     }, "Pr\xE9via do embarque"), !c ? engH("div", {
       className: "eng-hosel-vazio"
-    }, "Marque as opera\xE7\xF5es acima para ver o embarque.") : engH(React.Fragment, null, engH("div", {
-      className: "eng-help eng-hosel-res"
-    }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing) no firme; a contingência da química/casing é o outro cenário, sem backup, e vale o maior (firme + backup ou a contingência) — ajuste no passo dos itens. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : ''), tabela('Químicas', c.quim, 'q', 'eng-hosel-quim'), tabela('Casing equipment', c.cas, 'c', 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
+    }, "Marque as opera\xE7\xF5es acima para ver o embarque.") : engH(React.Fragment, null, engHoPreviaRes(hd, c), engHoPrevia(c, 'Químicas', c.quim, 'eng-hosel-quim'), engHoPrevia(c, 'Casing equipment', c.cas, 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
       className: "hm-sec ec-sec"
     }, 'Handovers enviados desta sonda (' + envs.length + ')'), envs.length ? engH("div", {
       className: "tbl-scroll"

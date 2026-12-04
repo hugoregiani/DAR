@@ -98,6 +98,47 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e33 (04/12/2026) — inventário de casing, cores das sondas no importar, janelas que movem, COGS sem a contingência, handover pelo pior cenário
+
+Pedidos do Hugo de 04/12/2026. Código novo em `eng_e33.js`; blocos de patch em `patch_e33.py`; mudanças em
+`eng_inventario.js`, `eng_app.js`, `eng_e30.js`, `eng_contratos.js`, `eng_e17.js`, `eng_redim.js` e `eng.css`. O Gerencial
+passou a g29 (só a cópia nova do `eng_redim.js`).
+
+- **Inventário de casing nas sondas:** na contagem, **"Tipo de material"** (🧪 Químicos | 🔩 Casing) antes de incluir: a
+  busca do SAP procura só no catálogo do tipo escolhido (químicos: o do EARL e o Banco de Dados; casing: o Banco de casing
+  equipment); um SAP do outro tipo avisa para trocar. A lista da contagem mostra o tipo escolhido, com os totais em US$ de
+  químicos, de casing e o total. O item de casing guarda `tipo: 'cas'` (sem tipo = químico, como os de antes). Planilha da
+  contagem com a coluna "Tipo" (a lida sem ela procura no catálogo do tipo escolhido e depois no outro).
+  - Tela: KPIs **"Químicos a bordo (US$)"** e **"Casing a bordo (US$)"** ao lado de "Valor a bordo"; no cartão de cada sonda o
+    valor completo e o de cada tipo (`.ei-card-tipos`); a matriz "Inventário atual" com a coluna **"Tipo"**, o filtro do tipo
+    e o rodapé com o valor de químicos, de casing e o total. A caixinha do valor (e30) vale para os dois tipos.
+  - Indicadores: `pacote.inventario` leva `tipo` em cada item e `valorQuimUsd`/`valorCasUsd` por sonda. Planilha exportada
+    "Inventário das sondas" com **"Tipo de material"** como última coluna (o Painel antigo lê as colunas pelo nome).
+- **Cores das sondas no importar:** o "⬇ Exportar dados" leva as cores das sondas do contrato (`coresSonda`); o "⬆ Importar
+  dados" aplica (`engCoresImportar`). Mesma sonda com cores diferentes (neste arquivo e nos importados): vale a do
+  **contrato de serviço**; entre iguais, a do último arquivo importado.
+- **Janelas (`eng_redim.js`, cópia no `gerencial.html`):** toda janela, além de mudar de tamanho, **move-se** arrastando o
+  título (duplo clique no título volta ao lugar); o clique no fundo escuro, fora da janela, **não fecha** (só os botões;
+  Esc continua). Campos, botões e o input de arquivo escondido não contam como "fundo"; os painéis pequenos abertos
+  dentro da janela (o filtro ▾ das tabelas) fecham com o clique no fundo (`window.engFundoPops`).
+- **COGS da operação sem a contingência da química/casing:** a linha marcada como contingência individual **não entra** no
+  COGS da operação (`engMatCogs` = só as linhas firmes): janela da operação ("COGS das químicas (sem a contingência)"),
+  resumo, Indicadores, receita/COGS da janela. A contingência continua no embarque (handover) e na planilha
+  ("Qtd. contingência"). Operação inteira em contingência: as linhas são firmes; o risco da operação continua.
+- **Handover:**
+  - **Consumo total = o pior cenário**: Σ por operação de max(firme × (1 + backup), contingência sem backup) — agora também
+    para a **operação inteira em contingência** (antes ficava de fora; entra como contingência, sem backup).
+  - **COGS a embarcar (US$)** por química e por casing (solicitado × COGS do Banco de Dados) e o total, na prévia, nos itens
+    e no e-mail.
+  - **Prévia do embarque** igual à de "Fechar embarque por operação" (uma coluna por operação, firme, backup, firme +
+    backup, contingência, consumo total, a bordo, a embarcar, COGS) também no passo dos itens (depois de SO/WBS/VIDA) e no
+    e-mail (quantidade de cada operação). "Copiar previsto → solicitado" continua.
+  - **"← Voltar"** no passo dos itens (volta para SO/WBS/VIDA; de lá, "← Voltar às operações").
+- Teste novo: `tests/e2e_e33.js`. Ajustados: `e2e_e32` (COGS sem a contingência, prévia), `e2e_engenharia` (e-mail com
+  as colunas novas), `e2e_inventario` (coluna "Tipo"), `e2e_e27` (rótulo "sem a contingência"), `e2e_e10` (química só em
+  contingência fora do COGS), `e2e_e19` (clicar fora não fecha), `e2e_e30` (colunas da prévia); no Gerencial,
+  `e2e_matriz`, `e2e_registros` e `e2e_tabelas` (versão g29; clicar fora não fecha).
+
 ### e32 (04/12/2026) — química e casing em contingência sem risco (o maior cenário); operação em contingência sem contingência nas linhas
 
 Pedido do Hugo: "os produtos assinalados como contingência não devem ter um percentual de risco individual, devem ser

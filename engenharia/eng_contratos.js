@@ -2972,7 +2972,8 @@
     var cts = (db.contratos || []).filter(c => ids.includes(c.id));
     var cIdx = engCogsIdx();
     /* e10: linha prevista em contingência leva o seu risco de não acontecer (0–100): conta × (1 − risco).
-       e32: só os itens PPU; química e casing chegam aqui já resolvidos pelo maior cenário (engMatCen), sem risco. */
+       e32: só os itens PPU; química e casing chegam aqui já resolvidos, sem risco de linha.
+       e33 (pedido do Hugo): a química/casing em contingência não entra no COGS da operação: só as linhas firmes (engMatCogs). */
     var mat = (l, prev) => (l || []).map(m => {
       var c = engCogsDe(cIdx, m);
       var o = {
@@ -2991,7 +2992,7 @@
         o.cogsManual = true;
       }
       if (prev && engRiscoItem(m) > 0) o.risco = engRiscoItem(m);
-      // e32: previsto de química/casing já vem pelo maior cenário (engMatCen); os dois cenários vão junto, para consulta
+      // e32/e33: previsto de química/casing = só o firme (engMatCogs); a contingência vai junto, para consulta
       if (m.qCont) {
         o.qtdFirme = m.qFirme;
         o.qtdContingencia = m.qCont;
@@ -3060,8 +3061,8 @@
         if (cb) o.cambio = cb.valor;
         return o;
       }) : [];
-      var pq = mat(engMatCen(j.chems), true), // e32: química/casing pelo maior cenário (sem risco de linha)
-        pc = mat(engMatCen(j.casingNeeds), true),
+      var pq = mat(engMatCogs(j.chems), true), // e33: química/casing só as linhas firmes (a contingência fica fora do COGS)
+        pc = mat(engMatCogs(j.casingNeeds), true),
         rq = c ? mat(c.quim) : [],
         rc = c ? mat(c.cas) : [];
       var ppuP = (j.ppuNeeds || []).filter(n => n && n.ref).map(n => {

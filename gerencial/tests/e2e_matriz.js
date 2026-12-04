@@ -126,7 +126,7 @@ const h2txt = M => M.h2.map(h => h.t);
   await page.evaluate(() => { const m = document.getElementById('msg'); if (m) m.remove(); });
 
   console.log('Tela: a matriz no lugar da tabela, sem aba nova; 5 cartões do mesmo tamanho');
-  conf((await page.textContent('#ver')).includes('g28'), 'versão g28');
+  conf((await page.textContent('#ver')).includes('g29'), 'versão g29');
   const abas = await page.$$eval('.tab', l => l.map(b => b.textContent.trim()));
   conf(abas[0] === 'Receita e COGS' && abas[1] === 'Gráficos' && abas[2] === 'Comparar registros (0)' && abas[3] === 'Contratos' && !abas.some(a => /matriz/i.test(a)), 'sem aba separada: a matriz fica na aba "Receita e COGS" (g25: antes "Receita e margem"; depois dela, a aba "Gráficos")', abas);
   conf(await page.locator('.tab.on[data-tab="receita"] ').count() === 1 && await page.locator('.t-mx').count() === 1 && await page.locator('.t-dd').count() === 0, 'a matriz substitui a tabela "Receita e COGS"');

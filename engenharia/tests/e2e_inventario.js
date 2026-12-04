@@ -164,9 +164,9 @@ const arqX = (nome, b64) => ({name: nome, mimeType: 'application/vnd.openxmlform
 
   console.log('Matriz do inventário atual');
   const cab = await page.$$eval('.ei-mat thead th', x => x.map(e => e.textContent));
-  conf(cab.join('|') === '|SAP|Produto|Unid.|COGS unit. US$|NS-32 - Norbe VIII07/11/2026|NS-38 - Takatsugu J08/11/2026|NS-60 - Deepwater Aquila08/11/2026|Total|Total US$', 'colunas: caixinha do valor (e30), COGS unitário (e29), sondas com contagem (com a data), total e total em US$ (e29)', cab);
+  conf(cab.join('|') === '|SAP|Produto|Tipo|Unid.|COGS unit. US$|NS-32 - Norbe VIII07/11/2026|NS-38 - Takatsugu J08/11/2026|NS-60 - Deepwater Aquila08/11/2026|Total|Total US$', 'colunas: caixinha do valor (e30), tipo de material (e33), COGS unitário (e29), sondas com contagem (com a data), total e total em US$ (e29)', cab);
   const musol = await page.$$eval('.ei-mat tbody tr', trs => trs.map(t => [...t.children].slice(1).map(c => c.textContent)).find(l => l[0] === '100003837')); // e30: a 1ª coluna é a caixinha do valor
-  conf(JSON.stringify(musol) === JSON.stringify(['100003837', 'MUSOL E', 'gal', 'US$ 11,57', '28', '70', '33', '131', 'US$ 1.515,67']), 'MUSOL E: 28 (última da NS-32) + 70 + 33 = 131; × US$ 11,57 = US$ 1.515,67', musol);
+  conf(JSON.stringify(musol) === JSON.stringify(['100003837', 'MUSOL E', 'Químico', 'gal', 'US$ 11,57', '28', '70', '33', '131', 'US$ 1.515,67']), 'MUSOL E: 28 (última da NS-32) + 70 + 33 = 131; × US$ 11,57 = US$ 1.515,67', musol);
   await page.fill('.ei-busca', 'halad');
   conf((await page.$$eval('.ei-mat tbody tr', x => x.length)) === 1, 'busca filtra a matriz');
   await page.fill('.ei-busca', '');
@@ -199,7 +199,7 @@ const arqX = (nome, b64) => ({name: nome, mimeType: 'application/vnd.openxmlform
   const I = await lerXlsx(page, inv.buf);
   conf(I._abas.join() === 'Inventário,Histórico,Sobre', 'inventário: abas Inventário, Histórico e Sobre', I._abas);
   const iCab = I['Inventário'][0];
-  conf(iCab.join('|') === 'Sonda|Nome da sonda|Contrato|Cliente|Data da contagem|Responsável|SAP|Produto|Unidade|Quantidade a bordo|Observação', 'inventário: colunas', iCab);
+  conf(iCab.join('|') === 'Sonda|Nome da sonda|Contrato|Cliente|Data da contagem|Responsável|SAP|Produto|Unidade|Quantidade a bordo|Observação|Tipo de material', 'inventário: colunas', iCab);
   const ns32 = I['Inventário'].filter(l => l[0] === 'NS-32');
   conf(ns32.length === 2 && ns32[0][4] === 46333 && ns32.map(l => l[6] + '=' + l[9]).join() === '100003837=28,100003760=10', 'NS-32: só a última contagem (07/11/2026 como data do Excel), 28 e 10', ns32);
   conf(I['Inventário#fmt'].some(f => /^E2=dd\/mm\/yyyy/.test(f)), 'data da contagem com formato de data');

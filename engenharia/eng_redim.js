@@ -3,7 +3,12 @@
    uma janela (8 px por fora, 4 px por dentro) o cursor vira a seta de redimensionar; arrastando, a janela passa a
    ter posição e tamanho fixos (mínimo 280 × 160, sem sair da tela). Duplo clique na borda volta ao tamanho normal.
    O clique que termina um arraste não chega ao app (não fecha a janela por engano).
-   O mesmo código está no gerencial/gerencial.html (janelas .dlg; o patch_engenharia.py confere que são iguais). */
+   O mesmo código está no gerencial/gerencial.html (janelas .dlg; o patch_engenharia.py confere que são iguais).
+   e33 (pedido do Hugo, 04/12/2026): "além de ampliar/reduzir o tamanho do box em todas as direções, permita também
+   mover o box de posição e somente feche o box com o clique em algum dos botões, não feche o box se o clique acontecer
+   fora da zona do box". Arrastar pelo título (a faixa de cima da janela: .modal-title, .eng-mh, o h3 do Gerencial…)
+   leva a janela para outro lugar (o título não sai da tela); duplo clique no título volta ao lugar e ao tamanho
+   normais. O clique no fundo escuro, fora da janela, não chega mais ao app: nenhuma janela fecha por clique fora. */
 (function () {
   if (window.__engRedim) return;
   window.__engRedim = 1;
@@ -11,7 +16,7 @@
   var SEL = CLS.map(function (c) { return '.' + c; }).join(', ');
   var VIVAS = CLS.map(function (c) { return document.getElementsByClassName(c); }); // listas "vivas" (rápidas)
   var FORA = 8, DENTRO = 4, MIN_W = 280, MIN_H = 160;
-  var CUR = {n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize'};
+  var CUR = {n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', mover: 'move'};
   var css = document.createElement('style');
   css.setAttribute('data-earl-rt', '1'); // e23: posto pelo script depois de abrir (não vai na cópia compartilhada)
   css.textContent = Object.keys(CUR).map(function (k) { return 'html[data-engrz-cur="' + k + '"],html[data-engrz-cur="' + k + '"] *{cursor:' + CUR[k] + ' !important}'; }).join('\n') +
@@ -64,6 +69,45 @@
     st.setProperty('box-sizing', 'border-box', 'important');
     m.setAttribute('data-engrz', '1');
   };
+  // e33: o título da janela (onde se arrasta para mover): a 1ª faixa dela, fora de botões, campos e links
+  var INTERATIVO = 'button, input, select, textarea, option, a, label, summary, [contenteditable], [role="button"], [draggable="true"]';
+  var titulo = function (m, t, y) {
+    if (!m || !t || t.nodeType !== 1 || !m.contains(t)) return false;
+    if (t.closest(INTERATIVO)) return false;
+    var h = m.firstElementChild;
+    if (h && h.contains(t)) return h.getBoundingClientRect().height <= 120;
+    return t === m && y - m.getBoundingClientRect().top <= 30;
+  };
+  // e33: mover = posição fixa (a largura atual); a altura só fica fixa se a janela já foi redimensionada
+  var posicionar = function (m, L, T, w, h) {
+    var st = m.style, alta = m.getAttribute('data-engrz') === '1';
+    st.setProperty('position', 'fixed', 'important');
+    st.setProperty('margin', '0', 'important');
+    st.setProperty('max-width', 'none', 'important');
+    st.setProperty('min-width', '0', 'important');
+    st.setProperty('left', Math.round(L) + 'px', 'important');
+    st.setProperty('top', Math.round(T) + 'px', 'important');
+    st.setProperty('width', Math.round(w) + 'px', 'important');
+    st.setProperty('box-sizing', 'border-box', 'important');
+    if (alta) st.setProperty('height', Math.round(h) + 'px', 'important');
+    else st.setProperty('max-height', Math.max(MIN_H, Math.round(window.innerHeight - T - 8)) + 'px', 'important');
+    if (!alta) m.setAttribute('data-engrz', 'mov');
+  };
+  // e33: o fundo escuro de uma janela (camada fixa do tamanho da tela com uma janela dentro), fora da janela
+  var fundoDeJanela = function (t) {
+    if (!t || t.nodeType !== 1 || t.closest(SEL)) return false;
+    // um campo, botão ou link (ex.: o input de arquivo escondido, aberto por input.click()) não é o fundo
+    if (t.closest('input,select,textarea,button,label,a,[role=button],[contenteditable]')) return false;
+    var f = t;
+    while (f && f !== document.body && f !== raiz) {
+      if (getComputedStyle(f).position === 'fixed') break;
+      f = f.parentElement;
+    }
+    if (!f || f === document.body || f === raiz) return false;
+    var r = f.getBoundingClientRect();
+    if (r.width < window.innerWidth * 0.9 || r.height < window.innerHeight * 0.9) return false;
+    return !!f.querySelector(SEL);
+  };
   var soltar = function (m) {
     ['position', 'margin', 'max-width', 'max-height', 'min-width', 'min-height', 'left', 'top', 'width', 'height', 'box-sizing'].forEach(function (k) { m.style.removeProperty(k); });
     m.removeAttribute('data-engrz');
@@ -74,6 +118,12 @@
       if (!arr.mexeu && Math.abs(dx) + Math.abs(dy) < 3) return;
       arr.mexeu = true;
       var W = window.innerWidth, H = window.innerHeight;
+      if (d === 'mover') { // e33: arrastar pelo título (o título fica sempre na tela)
+        var w0 = r0.right - r0.left, h0 = r0.bottom - r0.top;
+        posicionar(arr.m, Math.max(Math.min(0, W - w0), Math.min(r0.left + dx, Math.max(0, W - w0))), Math.max(0, Math.min(r0.top + dy, H - 48)), w0, h0);
+        e.preventDefault();
+        return;
+      }
       var L = r0.left, T = r0.top, R = r0.right, B = r0.bottom;
       if (d.indexOf('e') >= 0) R = Math.min(W, Math.max(L + MIN_W, r0.right + dx));
       if (d.indexOf('w') >= 0) L = Math.max(0, Math.min(R - MIN_W, r0.left + dx));
@@ -86,6 +136,7 @@
     if (e.pointerType === 'touch' && e.buttons) return;
     var m = janelaEm(e.target, e.clientX, e.clientY);
     var d = m ? direcao(m, e.clientX, e.clientY) : '';
+    if (!d && m && titulo(m, e.target, e.clientY)) d = 'mover'; // e33
     alvo = d ? {m: m, d: d} : null;
     marcarCursor(d);
   }, true);
@@ -93,8 +144,9 @@
     if (e.button !== 0) return;
     var m = janelaEm(e.target, e.clientX, e.clientY);
     var d = m ? direcao(m, e.clientX, e.clientY) : '';
+    if (!d && m && titulo(m, e.target, e.clientY)) d = 'mover'; // e33: mover pelo título
     if (!d) return;
-    e.preventDefault();
+    if (d !== 'mover') e.preventDefault(); // (no título, o clique simples continua normal)
     e.stopPropagation();
     var r = m.getBoundingClientRect();
     arr = {m: m, d: d, x: e.clientX, y: e.clientY, r: {left: r.left, top: r.top, right: r.right, bottom: r.bottom}, mexeu: false};
@@ -112,20 +164,32 @@
   window.addEventListener('pointerup', fim, true);
   window.addEventListener('pointercancel', fim, true);
   // o clique que termina o arraste (que cai no fundo escuro) não fecha a janela
+  // e33: e o clique no fundo escuro (fora da janela) nunca chega ao app — a janela só fecha pelos botões
   window.addEventListener('click', function (e) {
     if (engolirClique && Date.now() - engolirClique < 600) {
       engolirClique = 0;
       e.preventDefault();
       e.stopPropagation();
+      return;
     }
+    if (fundoDeJanela(e.target)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+  // e33: os painéis pequenos abertos dentro da janela (ex.: o filtro ▾ das tabelas) fecham com o clique no fundo,
+  // mesmo que a janela não feche (cada um se inscreve em window.engFundoPops)
+  var fecharPops = function () {
+    (window.engFundoPops || []).forEach(function (f) { try { f(); } catch (x) {} });
+  };
   window.addEventListener('mousedown', function (e) {
     // sem o mousedown, o fundo escuro não "começa" o clique (algumas janelas fecham ao clicar fora)
-    if (raiz.hasAttribute('data-engrz-arr')) { e.preventDefault(); e.stopPropagation(); }
+    if (raiz.hasAttribute('data-engrz-arr')) { e.preventDefault(); e.stopPropagation(); return; }
+    if (fundoDeJanela(e.target)) { fecharPops(); e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  window.addEventListener('mouseup', function (e) {
+    if (fundoDeJanela(e.target)) e.stopPropagation(); // e33
   }, true);
   window.addEventListener('dblclick', function (e) {
     var m = janelaEm(e.target, e.clientX, e.clientY);
-    if (!m || !direcao(m, e.clientX, e.clientY)) return;
+    if (!m || !(direcao(m, e.clientX, e.clientY) || titulo(m, e.target, e.clientY))) return; // e33: também no título
     e.preventDefault();
     e.stopPropagation();
     soltar(m);

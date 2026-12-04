@@ -100,8 +100,9 @@ async function baixar(page, acao) {
   });
   const q = (prod, col) => celula('.eng-hosel-quim', prod, col);
   conf(await q('HALAD-344', '18/11/2026') === '300' && await q('HALAD-344', '15/12/2026') === '300', 'uma coluna por operação (300 em cada)');
-  conf(await q('HALAD-344', 'Consumo total') === '600', 'consumo total 600');
-  conf(await q('HALAD-344', 'Backup') === '100%' && await q('HALAD-344', 'Necessidade') === '1.200', 'backup padrão 100% → necessidade 1.200');
+  // e33: a prévia é a do pior cenário — Firme, Backup, Firme + backup, Contingência, Consumo total (pior cenário)
+  conf(await q('HALAD-344', 'Firme') === '600', 'firme 600');
+  conf(await q('HALAD-344', 'Backup') === '100%' && await q('HALAD-344', 'Firme + backup') === '1.200' && await q('HALAD-344', 'Consumo total') === '1.200', 'backup padrão 100% → consumo total (pior cenário) 1.200');
   conf(num(await q('HALAD-344', 'A bordo')) === ref.halad.qtd, 'a bordo = última contagem do Inventário das sondas (' + ref.halad.qtd + ')', await q('HALAD-344', 'A bordo'));
   conf(num(await q('HALAD-344', 'A embarcar')) === 1200 - ref.halad.qtd, 'a embarcar = necessidade − a bordo', await q('HALAD-344', 'A embarcar'));
   conf(await p.locator('.eng-hosel-quim .eng-hosel-emb.on').count() === 2, 'itens a embarcar em destaque');

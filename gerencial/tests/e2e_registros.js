@@ -131,7 +131,7 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   await page.waitForSelector('[data-a="arq"]');
   await carregar(page, 'v1.json', V1);
   await page.waitForSelector('.kpis');
-  conf((await page.textContent('#ver')).includes('g28'), 'versão g28');
+  conf((await page.textContent('#ver')).includes('g29'), 'versão g29');
 
   console.log('Registrar');
   conf(await page.locator('.bar [data-a="regAbrir"]').count() === 1 && (await page.$$eval('.tab', l => l.map(b => b.textContent.trim())))[2] === 'Comparar registros (0)', 'botão "📌 Registrar" na barra do topo e aba "Comparar registros (0)"');
@@ -142,8 +142,10 @@ const carregar = (page, nome, P) => page.setInputFiles('#inArq', [{name: nome, m
   await page.keyboard.press('Escape');
   conf(!(await page.locator('#dlg').count()), 'Esc fecha a janela sem registrar');
   await page.click('.bar [data-a="regAbrir"]');
-  await page.mouse.click(5, 5);
-  conf(!(await page.locator('#dlg').count()) && (await page.evaluate(() => JSON.parse(localStorage.getItem('earlger:registros_v1') || '[]').length)) === 0, 'clicar fora fecha; nada foi registrado');
+  await page.mouse.click(5, 5); // g29 (pedido do Hugo): clicar fora não fecha mais a janela; só os botões (e o Esc)
+  conf(await page.locator('#dlg').count() === 1, 'clicar fora não fecha a janela (g29: só pelos botões)');
+  await page.keyboard.press('Escape');
+  conf(!(await page.locator('#dlg').count()) && (await page.evaluate(() => JSON.parse(localStorage.getItem('earlger:registros_v1') || '[]').length)) === 0, 'Esc fecha; nada foi registrado');
   let r1 = await registrar(page, '2026-10-01', 'forecast de outubro');
   conf(r1.aviso === '' && r1.botao === 'Registrar' && /Registro de 01\/10\/2026 salvo: 7 operação/.test(await txt(page, '#msg')), 'registra 01/10/2026 (data nova: botão "Registrar")', r1);
   await page.click('.bar [data-a="regAbrir"]');

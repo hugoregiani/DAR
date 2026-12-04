@@ -472,7 +472,7 @@
       var u = engUsdLinha(q, p, data);
       if (u != null) rec += u;else semPreco++;
     });
-    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : engMatCen(j.chems).concat(engMatCen(j.casingNeeds))); // e32: o maior cenário
+    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : engMatCogs(j.chems).concat(engMatCogs(j.casingNeeds))); // e33: só o firme (a contingência da química/casing fica fora do COGS)
     v = {
       rec,
       cogs: cg.u,
@@ -601,8 +601,9 @@
     var cgC = 0,
       cg = 0,
       semCogs = 0;
-    // e32: química/casing em contingência = cenário alternativo, sem risco: entra o maior cenário de cada produto
-    engMatCen(d.chems).concat(engMatCen(d.casingNeeds)).forEach(m => {
+    // e32: química/casing em contingência = cenário alternativo, sem risco. e33 (pedido do Hugo): fica fora do COGS da
+    // operação (entra só o firme; usada na conclusão, passa a ser firme)
+    engMatCogs(d.chems).concat(engMatCogs(d.casingNeeds)).forEach(m => {
       var q = m.qty;
       var c = engCogsDe(idx, m);
       var cu = c ? engNum(c.usd) : null;

@@ -77,8 +77,9 @@ const RIG = 'hg_rig_11_norbeviii';
   const lX = oB.previsto.ppu.find(l => l.ref === '10.1.1'), lY = oB.previsto.ppu.find(l => l.ref === '10.1.2');
   conf(lX.risco === 60 && !lY.risco && perto(lY.valorUsd, 200) && lY.cambio === 5.3, 'linha em contingência com chance 40% = risco 60%; item em R$ 2 × R$ 530 ÷ 5,30 (câmbio de dez) = US$ 200', {lX, lY});
   conf(perto(oB.previsto.receita.usd, 600), 'previsto da operação: 1.000 × (1 − 60%) + 200 = US$ 600', oB.previsto.receita);
-  // e32: química/casing em contingência não têm risco de linha (cenário alternativo, sem backup; vale o maior cenário)
-  conf(perto(oB.previsto.cogs.usd, 10 * sap.cogs) && !oB.previsto.quimicas[0].risco && oB.previsto.quimicas[0].qtdContingencia === 10, 'COGS da química só em contingência (e32: sem risco de linha): 10 × US$ 4 = US$ 40', [oB.previsto.cogs, oB.previsto.quimicas[0]]);
+  // e32: química/casing em contingência não têm risco de linha (cenário alternativo, sem backup)
+  // e33: e não entram no COGS da operação (só as linhas firmes); a química só em contingência fica fora do previsto
+  conf(perto(oB.previsto.cogs.usd, 0) && !oB.previsto.quimicas.length, 'COGS da química só em contingência (e33: fora do COGS da operação) = US$ 0', [oB.previsto.cogs, oB.previsto.quimicas]);
   conf(perto(oC.receita.usd, 106) && oC.realizado.ppu[0].cambio === 5, 'concluída em out/2026: R$ 530 ÷ 5,00 (câmbio de out) = US$ 106', oC.receita);
   conf(P.cambio.length === 2 && P.cambio[1].valor === 5.3, 'arquivo do gerencial leva a tabela do câmbio', P.cambio);
 

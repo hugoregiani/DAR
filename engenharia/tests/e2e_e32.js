@@ -4,6 +4,8 @@
 // necessária." Ex.: 50 gal firme + 80 gal em contingência = um dos dois cenários: firme 50 + 50 (BU) = 100;
 // contingência 80 + 0 = 80; necessário = 100. COGS e consumo previsto: o maior cenário, sem backup (escolha do Hugo).
 // Itens PPU continuam com o risco de cada linha. Operação inteira em contingência: as linhas não podem ter contingência.
+// e33 (pedido do Hugo, 04/12/2026): o COGS da operação passou a ser só das linhas firmes (a contingência da química/
+// casing fica fora do COGS); o embarque (handover) continua pelo pior cenário. As conferências de COGS abaixo seguem a e33.
 // Uso: node tests/e2e_e32.js [EARL_Engenharia.html]
 const {abrir} = require('./harness');
 const fs = require('fs');
@@ -79,18 +81,18 @@ const RIG = 'hg_rig_11_norbeviii';
   const job = id => p.evaluate(i => loadDB().plannedJobs.find(j => j.id === i), id);
   const pac = () => p.evaluate(() => Object.fromEntries(window.engGerDados().pacote.operacoes.map(o => [o.id, o])));
 
-  console.log('1. COGS e consumo previsto: o maior cenário de cada produto, sem backup e sem risco de linha');
+  console.log('1. COGS (e33: só o firme) e a contingência para consulta, sem backup e sem risco de linha');
   let P = await pac();
   const oA = P.e32A;
   const lq1 = oA.previsto.quimicas.find(l => l.nome === P0.q1), lq2 = oA.previsto.quimicas.find(l => l.nome === P0.q2), lc1 = oA.previsto.casing.find(l => l.nome === P0.c1);
-  conf(lq1 && lq1.qtd === 80 && lq1.qtdFirme === 50 && lq1.qtdContingencia === 80 && !lq1.risco, 'BARAZAN D: 50 firme e 80 em contingência → entra 80 (o maior), sem risco', lq1);
-  conf(lq2 && lq2.qtd === 30 && !lq2.risco, 'BARITA só em contingência: entra 30, sem risco (antes contava × (1 − risco))', lq2);
-  conf(lc1 && lc1.qtd === 3, 'casing: 2 firme e 3 em contingência → 3', lc1);
-  conf(perto(oA.previsto.cogs.usd, 80 * 4 + 30 * 10 + 3 * 100), 'COGS previsto da operação: 80 × 4 + 30 × 10 + 3 × 100 = US$ 920', oA.previsto.cogs);
+  conf(lq1 && lq1.qtd === 50 && lq1.qtdFirme === 50 && lq1.qtdContingencia === 80 && !lq1.risco, 'BARAZAN D: 50 firme e 80 em contingência → no COGS 50 (e33), sem risco; a contingência vai junto', lq1);
+  conf(!lq2, 'BARITA só em contingência: fora do COGS (e33)', lq2);
+  conf(lc1 && lc1.qtd === 2, 'casing: 2 firme e 3 em contingência → 2 (e33)', lc1);
+  conf(perto(oA.previsto.cogs.usd, 50 * 4 + 2 * 100), 'COGS previsto da operação: 50 × 4 + 2 × 100 = US$ 400 (e33: sem a contingência)', oA.previsto.cogs);
   conf(oA.previsto.ppu[0].risco === 60, 'item PPU continua com o risco da linha (chance 40% = risco 60%)', oA.previsto.ppu[0]);
   conf(perto(P.e32B.previsto.cogs.usd, 80), 'operação só firme: 20 × 4 = US$ 80 (como antes)', P.e32B.previsto.cogs);
 
-  console.log('2. Janela da operação: caixinha "Contingência" sem o %, total pelo maior cenário');
+  console.log('2. Janela da operação: caixinha "Contingência" sem o %, total sem a contingência (e33)');
   await p.click('.eng2-card:has-text("' + P0.nomeCt + '")');
   await p.waitForSelector('.eng-tools');
   const rp = t => p.locator('.eng-modal .rp', {has: p.locator('.rp-t', {hasText: t})});
@@ -99,12 +101,12 @@ const RIG = 'hg_rig_11_norbeviii';
   const rq = rp(/^Químicas/), rc = rp(/^Casing equipment/), rpp = rp(/^Itens PPU/);
   conf((await rq.locator('.rp-cont-h').textContent()).trim() === 'Contingência' && !(await rq.locator('.rp-chance').count()), 'químicas: coluna "Contingência" sem o campo de risco', await rq.locator('.rp-cont-h').textContent());
   conf(await rq.locator('.rp-cen').count() === 2 && /sem backup/.test(await rq.locator('.rp-cen').first().innerText()), 'linha em contingência mostra "sem backup"');
-  conf(/maior cenário/.test(await rq.locator('.rp-tot').innerText()) && perto(num(await rq.locator('.rp-tot b').innerText()), 620), 'COGS das químicas (maior cenário): 320 + 300 = US$ 620', await rq.locator('.rp-tot').innerText());
+  conf(/sem a contingência/.test(await rq.locator('.rp-tot').innerText()) && perto(num(await rq.locator('.rp-tot b').innerText()), 200), 'COGS das químicas (sem a contingência): 50 × 4 = US$ 200', await rq.locator('.rp-tot').innerText());
   const resumo = await rq.locator('.rp-sum').innerText();
-  conf(/firme 50 .*contingência 80 .*consumo previsto 80/.test(resumo.replace(/\s+/g, ' ')), 'resumo do produto: firme 50 · contingência 80 → consumo previsto 80', resumo);
-  conf(perto(num(await rc.locator('.rp-tot b').innerText()), 300) && !(await rc.locator('.rp-chance').count()), 'casing: US$ 300 (3 × 100) e sem o %');
+  conf(/firme 50 .*contingência 80 .*no COGS 50/.test(resumo.replace(/\s+/g, ' ')), 'resumo do produto: firme 50 · contingência 80 → no COGS 50', resumo);
+  conf(perto(num(await rc.locator('.rp-tot b').innerText()), 200) && !(await rc.locator('.rp-chance').count()), 'casing: US$ 200 (2 × 100) e sem o %');
   conf(/risco/.test(await rpp.locator('.rp-cont-h').textContent()) && await rpp.locator('.rp-chance').count() === 1, 'itens PPU: continuam com "Contingência · risco" e o %');
-  conf(perto(num(await p.locator('.eng-modal .eng-ro-cogs').innerText()), 920), 'resumo da operação: COGS US$ 920', await p.locator('.eng-modal .eng-ro-cogs').innerText());
+  conf(perto(num(await p.locator('.eng-modal .eng-ro-cogs').innerText()), 400), 'resumo da operação: COGS US$ 400', await p.locator('.eng-modal .eng-ro-cogs').innerText());
 
   console.log('3. Operação inteira em contingência: marcar a caixa desmarca as linhas e bloqueia as caixinhas');
   const opCont = p.locator('.eng-modal label', {hasText: 'Operação em contingência'}).locator('input[type=checkbox]');
@@ -148,7 +150,7 @@ const RIG = 'hg_rig_11_norbeviii';
   const jB = await job('e32B');
   conf(jB.chems.length === 2 && jB.chems[1].cont === true && jB.chems[1].chance == null && Number(jB.chems[1].qty) === 35, 'salvo: linha em contingência sem chance/risco', jB.chems);
   P = await pac();
-  conf(perto(P.e32B.previsto.cogs.usd, 35 * 4), 'COGS da operação B: max(20, 35) × 4 = US$ 140', P.e32B.previsto.cogs);
+  conf(perto(P.e32B.previsto.cogs.usd, 20 * 4), 'COGS da operação B: só o firme, 20 × 4 = US$ 80 (e33)', P.e32B.previsto.cogs);
 
   console.log('6. Handover: necessidade = Σ por operação de max(firme + backup, contingência)');
   await p.click('.eng-ho-ab');
@@ -167,10 +169,10 @@ const RIG = 'hg_rig_11_norbeviii';
   const iOpA = cabSel.findIndex(t => /A-32|10\/12/.test(t));
   const celA = (await p.locator('.eng-hosel-quim tbody tr', {hasText: P0.q1}).first().locator('td').nth(iOpA).innerText()).trim();
   conf(/^50 · cont\. 80$/.test(celA), 'prévia: na coluna da operação A, "50 · cont. 80"', celA);
-  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Necessidade c/ backup')) === 140, 'prévia: BARAZAN D = max(50 × 2, 80) + max(20 × 2, 35) = 100 + 40 = 140', await celula('.eng-hosel-quim', P0.q1, 'Necessidade c/ backup'));
-  conf(/contingência 115/.test(await celula('.eng-hosel-quim', P0.q1, 'Consumo total')), 'prévia: consumo firme 70 com a contingência 115 (sem backup) embaixo', await celula('.eng-hosel-quim', P0.q1, 'Consumo total'));
-  conf(num(await celula('.eng-hosel-quim', P0.q2, 'Necessidade c/ backup')) === 30, 'prévia: BARITA só em contingência = 30 (sem backup)');
-  conf(num(await celula('.eng-hosel-cas', P0.c1, 'Necessidade c/ backup')) === 4, 'prévia: casing = max(2 × 2, 3) = 4');
+  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Consumo total')) === 140, 'prévia: consumo total (pior cenário) BARAZAN D = max(50 × 2, 80) + max(20 × 2, 35) = 100 + 40 = 140', await celula('.eng-hosel-quim', P0.q1, 'Consumo total'));
+  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Firme')) === 70 && num(await celula('.eng-hosel-quim', P0.q1, 'Contingência')) === 115, 'prévia: firme 70 e contingência 115 (sem backup), cada um na sua coluna (e33)', [await celula('.eng-hosel-quim', P0.q1, 'Firme'), await celula('.eng-hosel-quim', P0.q1, 'Contingência')]);
+  conf(num(await celula('.eng-hosel-quim', P0.q2, 'Consumo total')) === 30, 'prévia: BARITA só em contingência = 30 (sem backup)');
+  conf(num(await celula('.eng-hosel-cas', P0.c1, 'Consumo total')) === 4, 'prévia: casing = max(2 × 2, 3) = 4');
   conf(await p.locator('.eng-hosel-quim tbody tr', {hasText: P0.q1}).count() === 1, 'uma linha só por produto (firme e contingência juntos)');
   await p.click('.eng-hosel-ok');
   await p.waitForSelector('.eng-hoid');
@@ -179,7 +181,7 @@ const RIG = 'hg_rig_11_norbeviii';
   const tq = p.locator('.ho-modal .ho-tbl').first();
   const linQ1 = tq.locator('tbody tr', {hasText: P0.q1}).first();
   const tds = await linQ1.locator('td').allInnerTexts();
-  conf(/^70/.test(tds[2].trim()) && /contingência 115/.test(tds[2]) && num(tds[4]) === 140, 'itens: necessidade da operação 70 (+ contingência 115 sem backup) e necessidade c/ backup 140', tds);
+  conf(/^70/.test(tds[2].trim()) && /contingência 115/.test(tds[2]) && num(tds[4]) === 140, 'itens: necessidade da operação 70 (+ contingência 115 sem backup) e consumo total (pior cenário) 140', tds);
   await p.locator('.ho-modal button', {hasText: 'Copiar previsto'}).first().click();
   await p.waitForTimeout(200);
   conf(Number(await linQ1.locator('td').nth(7).locator('input').inputValue()) === 115, '"Copiar previsto → solicitado": o maior cenário de cada operação, 80 + 35 = 115', await linQ1.locator('td').nth(7).locator('input').inputValue());
@@ -192,7 +194,7 @@ const RIG = 'hg_rig_11_norbeviii';
   const m = lerEml(em.txt);
   const tabQ = (m.html.split(/Químicas \(/)[1] || '').split('</table>')[0];
   conf(/Contingência \(sem backup\)/.test(tabQ) && />115</.test(tabQ) && />140</.test(tabQ), 'e-mail: coluna "Contingência (sem backup)" com 115 e necessidade 140', tabQ.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
-  conf(/maior cenário/.test(m.html) && /contingência 115 \(sem backup\)/.test(m.texto), 'e-mail explica o maior cenário; o texto simples também traz a contingência');
+  conf(/pior cenário/.test(m.html) && /contingência 115 \(sem backup\)/.test(m.texto), 'e-mail explica o pior cenário; o texto simples também traz a contingência');
   const H = await p.evaluate(() => (loadDB().handovers || []).slice(-1)[0]);
   const hq = H && H.quimicos.find(q => q.produto === P0.q1);
   conf(hq && hq.contQ === 115 && hq.necessidade === 140 && hq.previsto === 70 && !hq.cont, 'handover gravado: previsto 70, contingência 115, necessidade 140', hq);

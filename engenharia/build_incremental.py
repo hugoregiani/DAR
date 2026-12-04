@@ -58,7 +58,7 @@ def rep(old, new, n=1):
 
 # 1. módulos do app (na ordem do patch_engenharia.py); os novos entram depois do último que já existia
 MODULOS = ['eng_app.js', 'eng_contratos.js', 'eng_quimicos.js', 'eng_inventario.js', 'eng_cambio.js', 'eng_logo.js', 'eng_e17.js',
-           'eng_e19.js', 'eng_e22.js', 'eng_e23.js', 'eng_e25.js', 'eng_e27.js', 'eng_e28.js', 'eng_e29.js', 'eng_e30.js', 'eng_e32.js']
+           'eng_e19.js', 'eng_e22.js', 'eng_e23.js', 'eng_e25.js', 'eng_e27.js', 'eng_e28.js', 'eng_e29.js', 'eng_e30.js', 'eng_e32.js', 'eng_e33.js']
 ultimo = None
 for m in MODULOS:
     velho, novo = git('engenharia/' + m), atual(m)
@@ -102,6 +102,8 @@ import patch_e31  # noqa: E402
 patch_e31.aplicar(rep)
 import patch_e32  # noqa: E402
 patch_e32.aplicar(rep)
+import patch_e33  # noqa: E402
+patch_e33.aplicar(rep)
 
 open(OUT, 'w', encoding='utf-8').write(s)
 print('ok →', OUT, '(%.1f MB)' % (len(s.encode('utf-8')) / 1e6))

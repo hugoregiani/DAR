@@ -87,18 +87,42 @@
     });
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   };
-  /* produtos químicos previstos nas operações (ainda não realizadas) de uma sonda */
-  var engInvPrevistos = rigId => {
+  /* e33 (pedido do Hugo, 04/12/2026): inventário de casing nas sondas. Cada produto da contagem tem o tipo de material
+     (tipo: 'cas' = casing equipment; sem tipo = químico, como nas contagens de antes). Na contagem, a opção principal
+     "Tipo de material" (🧪 Químicos | 🔩 Casing) escolhe o catálogo em que a busca do SAP procura (químicos: o do EARL e o
+     banco de Químicos; casing: o banco de Casing equipment), os previstos das operações e a lista mostrada. O valor
+     (US$) a bordo sai por tipo: cartão da sonda, KPIs, rodapés e Indicadores (valorQuimUsd/valorCasUsd). */
+  var engInvTipo = i => i && i.tipo === 'cas' ? 'cas' : 'quim';
+  var ENG_INV_TIPO_TXT = {
+    quim: 'Químico',
+    cas: 'Casing'
+  };
+  var engInvCatCas = () => {
+    var m = new Map();
+    (db.casingEquip || []).forEach(c => {
+      var s = String(c && c.sap || '').trim();
+      if (s && !m.has(s)) m.set(s, {
+        sap: s,
+        nome: String(c.name || s),
+        unid: String(c.unit || '')
+      });
+    });
+    return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  };
+  var engInvCatDe = tipo => tipo === 'cas' ? engInvCatCas() : engInvCat();
+  /* produtos previstos nas operações (ainda não realizadas) de uma sonda: químicos (chems) ou casing (casingNeeds) */
+  var engInvPrevistos = (rigId, tipo) => {
     var hoje = todayStr();
     var ops = (db.plannedJobs || []).filter(j => j.rigId === rigId && j.status !== PJ_STATUS.CANC && !j.ppuCons && String(j.date || '') >= hoje && (!ctSel || pjDoContrato(j, ctSel)));
     var m = new Map();
-    ops.forEach(j => engMatCen(j.chems).forEach(q => { // e32: o maior cenário de cada química
+    ops.forEach(j => engMatCen(tipo === 'cas' ? j.casingNeeds : j.chems).forEach(q => { // e32: o maior cenário de cada produto
       var s = String(q.sap || '').trim();
       if (!s) return;
       var x = m.get(s) || {
         sap: s,
         nome: q.name || s,
         unid: q.unit || '',
+        tipo: tipo === 'cas' ? 'cas' : 'quim',
         qtd: 0,
         ops: 0
       };
@@ -115,6 +139,7 @@
     sap: String(p.sap || '').trim(),
     nome: String(p.nome || p.name || '').trim(),
     unid: String(p.unid || p.unit || '').trim(),
+    tipo: engInvTipo(p), // e33
     qtd: qtd == null ? '' : engNumTxt(qtd),
     ant: ant == null ? null : ant
   });
@@ -135,6 +160,7 @@
         por: existente.por || nome,
         obs: existente.obs || '',
         linhas: (existente.itens || []).map(i => engInvLinha(i, i.qtd, antQ[i.sap] != null ? antQ[i.sap] : null)),
+        tipo: (existente.itens || []).length && (existente.itens || []).every(i => engInvTipo(i) === 'cas') ? 'cas' : 'quim', // e33
         add: '',
         msg: null,
         sujo: false
@@ -142,7 +168,7 @@
       return;
     }
     var ult = engInvUltimo(rigId);
-    var linhas = ult ? (ult.itens || []).map(i => engInvLinha(i, i.qtd, i.qtd)) : engInvPrevistos(rigId).map(p => engInvLinha(p, null, null));
+    var linhas = ult ? (ult.itens || []).map(i => engInvLinha(i, i.qtd, i.qtd)) : engInvPrevistos(rigId).concat(engInvPrevistos(rigId, 'cas')).map(p => engInvLinha(p, null, null)); // e33: químicos e casing
     var cts = engInvCtsDaSonda(rigId);
     setEngInvEd({
       id: null,
@@ -153,6 +179,7 @@
       por: nome,
       obs: '',
       linhas,
+      tipo: linhas.length && linhas.every(l => l.tipo === 'cas') ? 'cas' : 'quim', // e33
       base: ult ? ult.data : '',
       add: '',
       msg: null,
@@ -175,8 +202,20 @@
   var engInvAddProduto = txt => {
     var t = String(txt || '').trim();
     if (!t) return;
-    var cat = engInvCat();
+    var tipo = engInvEd && engInvEd.tipo === 'cas' ? 'cas' : 'quim'; // e33: o catálogo do tipo de material escolhido
+    var cat = engInvCatDe(tipo);
     var sap = t.split(' — ')[0].trim();
+    // e33: SAP (ou nome) do outro tipo de material: não entra como deste tipo; avisa para trocar
+    var outro = cat.some(c => c.sap === sap || normNome(c.nome) === normNome(t)) ? null : engInvCatDe(tipo === 'cas' ? 'quim' : 'cas').find(c => c.sap === sap || normNome(c.nome) === normNome(t));
+    if (outro) {
+      engInvSetEd({
+        msg: {
+          erro: true,
+          txt: outro.sap + ' — ' + outro.nome + ' é ' + (tipo === 'cas' ? 'um produto químico' : 'casing equipment') + ': troque em "Tipo de material" para ' + (tipo === 'cas' ? '🧪 Químicos' : '🔩 Casing') + ' e inclua de novo.'
+        }
+      });
+      return;
+    }
     var p = cat.find(c => c.sap === sap) || cat.find(c => normNome(c.nome) === normNome(t)) || (/^\d{4,}$/.test(sap) ? {
       sap,
       nome: '',
@@ -186,17 +225,22 @@
       engInvSetEd({
         msg: {
           erro: true,
-          txt: 'Produto não encontrado no catálogo: escolha da lista (SAP — produto) ou digite o SAP.'
+          txt: (tipo === 'cas' ? 'Item não encontrado no catálogo de casing equipment' : 'Produto não encontrado no catálogo de químicos') + ': escolha da lista (SAP — produto) ou digite o SAP. Para o outro tipo de material, troque em "Tipo de material".'
         }
       });
       return;
     }
+    p = {
+      ...p,
+      tipo
+    };
     setEngInvEd(x => {
-      if (x.linhas.some(l => l.sap === p.sap)) return {
+      var ja = x.linhas.find(l => l.sap === p.sap);
+      if (ja) return {
         ...x,
         add: '',
         msg: {
-          txt: p.sap + ' já está na contagem.'
+          txt: p.sap + ' já está na contagem' + (ja.tipo !== tipo ? ' (em ' + ENG_INV_TIPO_TXT[ja.tipo] + ')' : '') + '.'
         }
       };
       var ante = engInvAntes(x.rigId, x.data, x.id);
@@ -216,12 +260,12 @@
   };
   var engInvAddPrevistos = () => setEngInvEd(x => {
     var tem = new Set(x.linhas.map(l => l.sap));
-    var novos = engInvPrevistos(x.rigId).filter(p => !tem.has(p.sap));
+    var novos = engInvPrevistos(x.rigId, x.tipo).filter(p => !tem.has(p.sap)); // e33: do tipo de material escolhido
     return {
       ...x,
       sujo: x.sujo || novos.length > 0,
       msg: {
-        txt: novos.length ? novos.length + ' produto(s) previsto(s) nas operações incluído(s), sem quantidade.' : 'Todos os produtos previstos nas operações desta sonda já estão na contagem.'
+        txt: novos.length ? novos.length + ' ' + (x.tipo === 'cas' ? 'item(ns) de casing previsto(s)' : 'produto(s) químico(s) previsto(s)') + ' nas operações incluído(s), sem quantidade.' : 'Todos os ' + (x.tipo === 'cas' ? 'itens de casing' : 'produtos químicos') + ' previstos nas operações desta sonda já estão na contagem.'
       },
       linhas: [...x.linhas, ...novos.map(p => engInvLinha(p, null, null))]
     };
@@ -252,7 +296,9 @@
           var cNome = h.findIndex((t, k) => k !== cSap && /produto|descri|^nome|quimic/.test(t) && !/sonda/.test(t));
           var cUn = h.findIndex(t => /^(unid|unidade|un|uom|unit)/.test(t));
           var cSonda = cRig >= 0 ? -1 : h.findIndex(t => /^sonda$/.test(t));
+          var cTipo = h.findIndex(t => /^tipo/.test(t)); // e33: "Tipo" / "Tipo de material" (Químico | Casing)
           achou = {
+            cTipo,
             nomeAba,
             rows,
             i,
@@ -277,7 +323,13 @@
         return;
       }
       var a = achou;
-      var cat = engInvCat();
+      // e33: o tipo de cada produto: a coluna "Tipo" da planilha; sem ela, o catálogo do tipo escolhido e depois o outro
+      var tipoSel = ed.tipo === 'cas' ? 'cas' : 'quim',
+        tipoOut = tipoSel === 'cas' ? 'quim' : 'cas';
+      var catT = {
+        [tipoSel]: engInvCatDe(tipoSel),
+        [tipoOut]: engInvCatDe(tipoOut)
+      };
       var lidos = new Map(),
         ignorados = 0;
       for (var r = a.i + 1; r < a.rows.length; r++) {
@@ -295,10 +347,13 @@
           if (String(v == null ? '' : v).trim()) ignorados++;
           continue;
         }
-        var c = cat.find(x => x.sap === sap) || {};
+        var tc = a.cTipo >= 0 ? nh(row[a.cTipo]) : '';
+        var tipo = /^cas/.test(tc) ? 'cas' : /^quim/.test(tc) ? 'quim' : catT[tipoSel].some(x => x.sap === sap) ? tipoSel : catT[tipoOut].some(x => x.sap === sap) ? tipoOut : tipoSel;
+        var c = catT[tipo].find(x => x.sap === sap) || {};
         var ant = lidos.get(sap);
         lidos.set(sap, {
           sap,
+          tipo,
           nome: String(a.cNome >= 0 && row[a.cNome] || c.nome || '').trim(),
           unid: String(c.unid || a.cUn >= 0 && row[a.cUn] || '').trim(),
           qtd: (ant ? ant.qtd : 0) + q
@@ -309,7 +364,8 @@
           ...l
         }));
         var novos = 0,
-          atual = 0;
+          atual = 0,
+          nCas = [...lidos.values()].filter(p => p.tipo === 'cas').length;
         var ante = engInvAntes(x.rigId, x.data, x.id);
         lidos.forEach(p => {
           var l = linhas.find(y => y.sap === p.sap);
@@ -327,7 +383,7 @@
           linhas,
           sujo: true,
           msg: {
-            txt: 'Planilha "' + file.name + '" (aba ' + a.nomeAba + ', coluna "' + a.colTxt + '"): ' + lidos.size + ' produto(s) lido(s) — ' + novos + ' novo(s), ' + atual + ' atualizado(s)' + (ignorados ? ', ' + ignorados + ' linha(s) sem número ignorada(s)' : '') + '.'
+            txt: 'Planilha "' + file.name + '" (aba ' + a.nomeAba + ', coluna "' + a.colTxt + '"): ' + lidos.size + ' produto(s) lido(s) — ' + novos + ' novo(s), ' + atual + ' atualizado(s)' + (ignorados ? ', ' + ignorados + ' linha(s) sem número ignorada(s)' : '') + (nCas ? ' · ' + nCas + ' de casing, ' + (lidos.size - nCas) + ' químico(s) (veja em "Tipo de material")' : '') + '.'
           }
         };
       });
@@ -368,7 +424,10 @@
       sap: l.sap,
       nome: l.nome || l.sap,
       unid: l.unid || '',
-      qtd: engNum(l.qtd)
+      qtd: engNum(l.qtd),
+      ...(l.tipo === 'cas' ? {
+        tipo: 'cas'
+      } : {}) // e33: casing (sem tipo = químico)
     }));
     var ex = ed.id ? engInvTodas().find(c => c.id === ed.id) : null;
     var id = outra ? outra.id : ed.id || 'inv_' + uid();
@@ -438,10 +497,24 @@
       }
       setEngInvEd(null);
     };
-    var cat = engInvCat();
+    var tipoEd = ed.tipo === 'cas' ? 'cas' : 'quim'; // e33: o tipo de material escolhido (busca, previstos e lista)
+    var cat = engInvCatDe(tipoEd);
     var falta = engInvFalta(ed);
     var semQtd = ed.linhas.filter(l => l.sap && !String(l.qtd).trim()).length;
     var preench = ed.linhas.filter(l => l.sap && String(l.qtd).trim()).length;
+    var nTipo = {
+      quim: ed.linhas.filter(l => engInvTipo(l) === 'quim').length,
+      cas: ed.linhas.filter(l => engInvTipo(l) === 'cas').length
+    };
+    var linhasV = ed.linhas.filter(l => engInvTipo(l) === tipoEd);
+    var vEd = engInvValor({
+      itens: ed.linhas.filter(l => String(l.qtd).trim()).map(l => ({
+        sap: String(l.sap || '').trim(),
+        nome: l.nome,
+        tipo: engInvTipo(l),
+        qtd: engNum(l.qtd)
+      }))
+    });
     var cts = engInvCtsDaSonda(ed.rigId);
     var ex = ed.id ? engInvTodas().find(c => c.id === ed.id) : null;
     return engH("div", {
@@ -465,7 +538,7 @@
       style: {
         marginTop: 0
       }
-    }, "Informe a quantidade real de cada produto qu\xEDmico a bordo, na unidade do produto. ", ed.base ? 'A contagem começa com a última, de ' + fmtD(ed.base) + ': altere o que mudou e confira o resto. ' : !ed.id ? 'Sem contagem anterior: a lista começa com os produtos previstos nas operações desta sonda. ' : '', "Produto sem quantidade fica fora da contagem."), engH("div", {
+    }, "Informe a quantidade real de cada material a bordo (qu\xEDmicos e casing equipment), na unidade do produto. Escolha antes o ", engH("b", null, "tipo de material"), ": a busca do SAP procura no cat\xE1logo dele. ", ed.base ? 'A contagem começa com a última, de ' + fmtD(ed.base) + ': altere o que mudou e confira o resto. ' : !ed.id ? 'Sem contagem anterior: a lista começa com os produtos previstos nas operações desta sonda. ' : '', "Produto sem quantidade fica fora da contagem."), engH("div", {
       className: "ec-dados ei-dados"
     }, engH("div", {
       className: "fld"
@@ -520,12 +593,30 @@
         obs: e.target.value
       })
     }))), engH("div", {
+      className: "ei-tipo"
+    }, engH("span", {
+      className: "lbl"
+    }, "Tipo de material"), [['quim', '🧪 Químicos'], ['cas', '🔩 Casing']].map(([t, rot]) => engH("button", {
+      key: t,
+      type: "button",
+      "data-tipo": t,
+      className: 'ei-tipo-b' + (tipoEd === t ? ' on' : ''),
+      title: t === 'cas' ? 'Casing equipment: a busca do SAP procura no banco de Casing equipment' : 'Produtos químicos: a busca do SAP procura no catálogo de químicos',
+      onClick: () => setEngInvEd(x => x ? {
+        ...x,
+        tipo: t,
+        add: '',
+        msg: null
+      } : x)
+    }, rot + ' (' + nTipo[t] + ')')), engH("span", {
+      className: "ei-tipo-h"
+    }, 'A busca do SAP, os previstos e a lista abaixo são de ' + (tipoEd === 'cas' ? 'casing' : 'químicos') + '. Valor a bordo: químicos ' + fmtUSD(vEd.uq) + ' · casing ' + fmtUSD(vEd.uc) + '.')), engH("div", {
       className: "ec-bar"
     }, engH("input", {
       className: "ipt ei-add",
       list: "ei-cat",
       value: ed.add,
-      placeholder: "＋ Produto: digite o SAP ou o nome e escolha",
+      placeholder: tipoEd === 'cas' ? '＋ Casing: digite o SAP ou o nome e escolha' : '＋ Químico: digite o SAP ou o nome e escolha',
       style: {
         maxWidth: 380
       },
@@ -550,7 +641,7 @@
     }, "＋ Incluir"), engH("button", {
       className: "btn-o ei-prev",
       onClick: engInvAddPrevistos,
-      title: "Inclui os produtos químicos das operações previstas desta sonda que ainda não estão na lista"
+      title: tipoEd === 'cas' ? 'Inclui o casing equipment das operações previstas desta sonda que ainda não está na lista' : 'Inclui os produtos químicos das operações previstas desta sonda que ainda não estão na lista'
     }, "⇩ Produtos previstos nas opera\xE7\xF5es"), engH("span", {
       style: {
         flex: 1
@@ -561,7 +652,7 @@
       title: "Planilha com as colunas SAP e Quantidade (ou a aba DAR antiga, com uma coluna por sonda)"
     }, "⬆ Carregar planilha"), engH("button", {
       className: "btn-o",
-      onClick: () => engBaixarXlsx('Inventario ' + engRigCod(rig) + ' ' + (ed.data || todayStr()), [['Inventário', [['SAP', 'Produto', 'Unidade', 'Quantidade'], ...(ed.linhas.length ? ed.linhas.map(l => [l.sap, l.nome, l.unid, engNum(l.qtd)]) : [['210795', 'Exemplo (apague esta linha)', 'bag', 10]])], [14, 44, 10, 14]]])
+      onClick: () => engBaixarXlsx('Inventario ' + engRigCod(rig) + ' ' + (ed.data || todayStr()), [['Inventário', [['SAP', 'Produto', 'Unidade', 'Quantidade', 'Tipo'], ...(ed.linhas.length ? ed.linhas.map(l => [l.sap, l.nome, l.unid, engNum(l.qtd), ENG_INV_TIPO_TXT[engInvTipo(l)]]) : [['210795', 'Exemplo (apague esta linha)', 'bag', 10, 'Químico']])], [14, 44, 10, 14, 10]]]) // e33: com o tipo
     }, "⬇ Planilha / modelo"), engH("input", {
       ref: engInvRef,
       type: "file",
@@ -583,7 +674,7 @@
     }, engH("thead", null, engH("tr", null, ['SAP', 'Produto', 'Unidade', 'Contagem anterior', 'Quantidade a bordo', 'Diferença', 'COGS unit. US$', 'Valor US$', ''].map((h, k) => engH("th", {
       key: k,
       className: k >= 3 && k <= 7 ? 'ec-num' : undefined
-    }, h)))), engH("tbody", null, ed.linhas.map(l => {
+    }, h)))), engH("tbody", null, linhasV.map(l => {
       var q = String(l.qtd).trim() ? engNum(l.qtd) : null;
       var dif = q != null && l.ant != null ? q - l.ant : null;
       var cu = engInvCogsU({
@@ -665,28 +756,29 @@
           linhas: x.linhas.filter(y => y.k !== l.k)
         }))
       }, "\xD7")));
-    }), !ed.linhas.length && engH("tr", null, engH("td", {
+    }), !linhasV.length && engH("tr", null, engH("td", {
       colSpan: 9,
       className: "ec-vazio"
-    }, "Nenhum produto. Use “＋ Produto”, “⇩ Produtos previstos nas operações” ou “⬆ Carregar planilha”."))), ed.linhas.length > 0 && engH("tfoot", null, engH("tr", {
+    }, (tipoEd === 'cas' ? 'Nenhum item de casing nesta contagem.' : 'Nenhum produto químico nesta contagem.') + ' Use “＋ ' + (tipoEd === 'cas' ? 'Casing' : 'Químico') + '”, “⇩ Produtos previstos nas operações” ou “⬆ Carregar planilha”.'))), ed.linhas.length > 0 && engH("tfoot", null, [['quim', 'Químicos a bordo (US$)', vEd.uq, 'ei-ed-quim'], ['cas', 'Casing a bordo (US$)', vEd.uc, 'ei-ed-cas']].map(([t, rot, v, cls]) => engH("tr", {
+      key: t,
+      className: 'ei-ed-tipo ' + cls
+    }, engH("td", {
+      colSpan: 7
+    }, rot), engH("td", {
+      className: "ec-num"
+    }, fmtUSD(v)), engH("td", null))), engH("tr", {
       className: "ei-ed-valor"
     }, engH("td", {
       colSpan: 7
     }, engH("b", null, "Valor a bordo (US$)")), engH("td", {
       className: "ec-num ei-ed-total"
-    }, engH("b", null, fmtUSD(engInvValor({
-      itens: ed.linhas.filter(l => String(l.qtd).trim()).map(l => ({
-        sap: String(l.sap || '').trim(),
-        nome: l.nome,
-        qtd: engNum(l.qtd)
-      }))
-    }).u))), engH("td", null))))), engH("div", {
+    }, engH("b", null, fmtUSD(vEd.u))), engH("td", null))))), engH("div", {
       className: "ec-foot"
     }, falta.length ? engH("span", {
       className: "ho-pend"
     }, 'Falta: ' + falta.join(', ') + '.') : engH("span", {
       className: "ei-resumo"
-    }, preench + ' produto(s) com quantidade' + (semQtd ? ' · ' + semQtd + ' sem quantidade (ficam fora)' : '')), ex && engH("button", {
+    }, preench + ' produto(s) com quantidade' + (nTipo.cas ? ' (' + ed.linhas.filter(l => engInvTipo(l) === 'quim' && l.sap && String(l.qtd).trim()).length + ' químico(s) · ' + ed.linhas.filter(l => engInvTipo(l) === 'cas' && l.sap && String(l.qtd).trim()).length + ' de casing)' : '') + (semQtd ? ' · ' + semQtd + ' sem quantidade (ficam fora)' : '')), ex && engH("button", {
       className: "btn-o ei-excluir",
       style: {
         color: '#CC0000'
@@ -741,10 +833,15 @@
       return a;
     }
     var u = engInvCogsU(i);
-    if (u != null) a.u += q * u;else if (q) a.sem++;
+    if (u != null) {
+      a.u += q * u;
+      if (engInvTipo(i) === 'cas') a.uc += q * u;else a.uq += q * u; // e33: valor por tipo de material
+    } else if (q) a.sem++;
     return a;
   }, {
     u: 0,
+    uq: 0,
+    uc: 0,
     sem: 0,
     fora: 0
   });
@@ -780,10 +877,13 @@
           nome: i.nome || '',
           unid: i.unid || '',
           qtd: Number(i.qtd) || 0,
+          tipo: engInvTipo(i), // e33: 'quim' | 'cas'
           cogsUsd: engInvCogsU(i),
           foraDoValor: !engInvNoValor(i) || undefined // e30
         })),
         valorUsd: engR4(v.u),
+        valorQuimUsd: engR4(v.uq), // e33
+        valorCasUsd: engR4(v.uc),
         semCogs: v.sem
       });
     }));
@@ -815,6 +915,7 @@
         sap: i.sap,
         nome: i.nome,
         unid: i.unid,
+        tipo: engInvTipo(i), // e33
         q: {}
       };
       p.q[x.r.id] = (p.q[x.r.id] || 0) + (Number(i.qtd) || 0);
@@ -822,8 +923,23 @@
       prod.set(i.sap, p);
     }));
     var qb = normNome(engInv.busca);
-    var linhas = [...prod.values()].filter(p => (!qb || normNome(p.sap + ' ' + p.nome).includes(qb)) && (!engInv.soSaldo || Object.values(p.q).some(v => v))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
+    var tipoF = engInv.tipoF === 'quim' || engInv.tipoF === 'cas' ? engInv.tipoF : ''; // e33: filtro do tipo de material
+    var linhas = [...prod.values()].filter(p => (!qb || normNome(p.sap + ' ' + p.nome).includes(qb)) && (!engInv.soSaldo || Object.values(p.q).some(v => v)) && (!tipoF || p.tipo === tipoF)).sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'quim' ? -1 : 1) || String(a.nome).localeCompare(String(b.nome), 'pt'));
     var comCont = ults.filter(x => x.c);
+    // e33: o valor a bordo por tipo de material (última contagem de cada sonda)
+    var vT = ults.reduce((a, x) => {
+      if (!x.c) return a;
+      var v = engInvValor(x.c);
+      a.u += v.u;
+      a.uq += v.uq;
+      a.uc += v.uc;
+      return a;
+    }, {
+      u: 0,
+      uq: 0,
+      uc: 0
+    });
+    var nProdT = t => [...prod.values()].filter(p => p.tipo === t).length;
     var nFora = linhas.filter(p => !engInvNoValor(p)).length; // e30
     var setI = patch => setEngInv(x => ({
       ...x,
@@ -836,9 +952,9 @@
       style: {
         marginTop: 0
       }
-    }, "Invent\xE1rio real dos produtos qu\xEDmicos a bordo de cada sonda", ctSel ? ' do contrato ' + ctSel.name : ' dos contratos', ". Cada contagem fica guardada com a data e o respons\xE1vel; a mais recente \xE9 o invent\xE1rio atual. O Painel de Compras usa esse invent\xE1rio (no lugar da aba DAR do Forecast) pelo arquivo de “⬇ Exportar planilhas”."), engH("div", {
+    }, "Invent\xE1rio real dos produtos qu\xEDmicos e do casing equipment a bordo de cada sonda", ctSel ? ' do contrato ' + ctSel.name : ' dos contratos', ". Cada contagem fica guardada com a data e o respons\xE1vel; a mais recente \xE9 o invent\xE1rio atual. O Painel de Compras usa esse invent\xE1rio (no lugar da aba DAR do Forecast) pelo arquivo de “⬇ Exportar planilhas”."), engH("div", {
       className: "ec-kpis"
-    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), 'na última contagem de cada sonda', 'ei-kpi-prod'), engKpi('Valor a bordo (US$)', fmtUSD(ults.reduce((a, x) => a + (x.c ? engInvValor(x.c).u : 0), 0)), engInvForaS.size ? 'só as químicas marcadas no Inventário atual' : 'última contagem × COGS do Banco de Dados', 'ei-kpi-valor')), engH("div", {
+    }, engKpi('Sondas', String(rigs.length), ctSel ? 'do contrato' : 'dos contratos', 'ei-kpi-sondas'), engKpi('Com contagem', String(rigs.length - semCont), semCont ? semCont + ' sem contagem' : 'todas contadas', semCont ? 'ec-kpi-alerta ei-kpi-cont' : 'ei-kpi-cont'), engKpi('Contagem com mais de 30 dias', String(antigas), 'atualize antes de exportar', antigas ? 'ec-kpi-alerta ei-kpi-antigas' : 'ei-kpi-antigas'), engKpi('Produtos a bordo', String(prod.size), nProdT('cas') ? nProdT('quim') + ' químico(s) · ' + nProdT('cas') + ' de casing' : 'na última contagem de cada sonda', 'ei-kpi-prod'), engKpi('Valor a bordo (US$)', fmtUSD(vT.u), engInvForaS.size ? 'só os produtos marcados no Inventário atual' : 'última contagem × COGS do Banco de Dados', 'ei-kpi-valor'), engKpi('Químicos a bordo (US$)', fmtUSD(vT.uq), 'COGS dos produtos químicos', 'ei-kpi-quim'), engKpi('Casing a bordo (US$)', fmtUSD(vT.uc), 'COGS do casing equipment', 'ei-kpi-cas')), engH("div", {
       className: "ec-bar"
     }, engH("select", {
       className: "sel ei-outra",
@@ -890,7 +1006,14 @@
         return engH("div", {
           className: "ei-card-v",
           title: 'Quantidade a bordo × COGS (US$) do Banco de Dados, na última contagem'
-        }, engH("span", null, "Invent\xE1rio a bordo"), engH("b", null, fmtUSD(v.u)), v.sem ? engH("em", null, v.sem + ' produto(s) sem COGS') : null, v.fora ? engH("em", {
+        }, engH("span", null, "Invent\xE1rio a bordo"), engH("b", null, fmtUSD(v.u)), engH("div", {
+          className: "ei-card-tipos",
+          title: 'Valor a bordo por tipo de material'
+        }, engH("span", {
+          className: "ei-card-q"
+        }, 'Químicos ', engH("i", null, fmtUSD(v.uq))), engH("span", {
+          className: "ei-card-c"
+        }, 'Casing ', engH("i", null, fmtUSD(v.uc)))), v.sem ? engH("em", null, v.sem + ' produto(s) sem COGS') : null, v.fora ? engH("em", {
           className: "ei-card-fora"
         }, v.fora + ' fora do valor') : null);
       })(), engH("div", {
@@ -940,23 +1063,39 @@
       onChange: e => setI({
         soSaldo: e.target.checked
       })
-    }), "S\xF3 produtos com saldo"), engH("span", {
+    }), "S\xF3 produtos com saldo"), engH("select", {
+      className: "sel ei-tipo-f",
+      style: {
+        width: 'auto'
+      },
+      value: tipoF,
+      title: "Tipo de material",
+      onChange: e => setI({
+        tipoF: e.target.value
+      })
+    }, engH("option", {
+      value: ""
+    }, "Qu\xEDmicos e casing"), engH("option", {
+      value: "quim"
+    }, "S\xF3 qu\xEDmicos"), engH("option", {
+      value: "cas"
+    }, "S\xF3 casing")), engH("span", {
       style: {
         flex: 1
       }
     }), engH("button", {
       className: "btn-o",
-      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['No valor (US$)', 'SAP', 'Produto', 'Unidade', 'COGS unit. US$', ...comCont.map(x => engRigCod(x.r)), 'Total', 'Total US$'], ['', '', '', 'Data da contagem', '', ...comCont.map(x => fmtD(x.c.data)), '', ''], ...linhas.map(p => {
+      onClick: () => engBaixarXlsx('Inventario atual ' + (ctSel ? ctSel.name : 'contratos') + ' ' + hoje, [['Inventário atual', [['No valor (US$)', 'SAP', 'Produto', 'Tipo', 'Unidade', 'COGS unit. US$', ...comCont.map(x => engRigCod(x.r)), 'Total', 'Total US$'], ['', '', '', '', 'Data da contagem', '', ...comCont.map(x => fmtD(x.c.data)), '', ''], ...linhas.map(p => {
         var t = comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0),
           nv = engInvNoValor(p);
-        return [nv ? 'Sim' : 'Não', p.sap, p.nome, p.unid, p.u != null ? p.u : '', ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), t, nv && p.u != null ? engR4(t * p.u) : ''];
-      }), ['', '', 'Valor a bordo (US$)', '', '', ...comCont.map(x => engR4(engInvValor(x.c).u)), '', engR4(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))]], [10, 12, 40, 12, 12, ...comCont.map(() => 12), 12, 14]]])
+        return [nv ? 'Sim' : 'Não', p.sap, p.nome, ENG_INV_TIPO_TXT[p.tipo], p.unid, p.u != null ? p.u : '', ...comCont.map(x => p.q[x.r.id] != null ? p.q[x.r.id] : ''), t, nv && p.u != null ? engR4(t * p.u) : ''];
+      }), ['', '', 'Químicos a bordo (US$)', '', '', '', ...comCont.map(x => engR4(engInvValor(x.c).uq)), '', engR4(vT.uq)], ['', '', 'Casing a bordo (US$)', '', '', '', ...comCont.map(x => engR4(engInvValor(x.c).uc)), '', engR4(vT.uc)], ['', '', 'Valor a bordo (US$)', '', '', '', ...comCont.map(x => engR4(engInvValor(x.c).u)), '', engR4(comCont.reduce((a, x) => a + engInvValor(x.c).u, 0))]], [10, 12, 40, 10, 12, 12, ...comCont.map(() => 12), 12, 14]]])
     }, "⬇ Excel desta tabela")), engH("div", {
       className: "eng-help ei-fin-nota",
       style: {
         marginTop: 0
       }
-    }, "A caixinha \xE0 esquerda de cada qu\xEDmica diz se ela entra no ", engH("b", null, "valor financeiro"), " do invent\xE1rio (US$). Desmarcada, sai s\xF3 da conta em US$: a quantidade continua valendo para tudo (handover, a bordo, Painel de Compras, planilhas).", nFora ? engH("b", {
+    }, "A caixinha \xE0 esquerda de cada produto (qu\xEDmico ou casing) diz se ele entra no ", engH("b", null, "valor financeiro"), " do invent\xE1rio (US$). Desmarcada, sai s\xF3 da conta em US$: a quantidade continua valendo para tudo (handover, a bordo, Painel de Compras, planilhas).", nFora ? engH("b", {
       className: "ei-fin-nfora"
     }, ' ' + nFora + ' química(s) fora do valor.') : null), engH("div", {
       className: "tbl-scroll ec-mat-wrap ei-mat-wrap"
@@ -975,7 +1114,7 @@
       disabled: !linhas.length,
       title: "Marcar ou desmarcar todas as qu\xEDmicas da lista no valor (US$)",
       onChange: e => engInvFinMarcar(linhas, e.target.checked)
-    })), engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Unid."), engH("th", {
+    })), engH("th", null, "SAP"), engH("th", null, "Produto"), engH("th", null, "Tipo"), engH("th", null, "Unid."), engH("th", {
       className: "ec-num"
     }, "COGS unit. US$"), comCont.map(x => engH("th", {
       key: x.r.id,
@@ -1000,7 +1139,9 @@
         checked: nv,
         title: nv ? 'Entra no valor (US$) do inventário — desmarque para tirar só da conta financeira' : 'Fora do valor (US$) do inventário — a quantidade continua valendo',
         onChange: e => engInvFinMarcar([p], e.target.checked)
-      })), engH("td", null, p.sap), engH("td", null, p.nome), engH("td", null, p.unid), engH("td", {
+      })), engH("td", null, p.sap), engH("td", null, p.nome), engH("td", {
+        className: 'ei-tipo-c ei-tipo-' + p.tipo
+      }, ENG_INV_TIPO_TXT[p.tipo]), engH("td", null, p.unid), engH("td", {
         className: "ec-num"
       }, p.u != null ? fmtPUSD(p.u) : '—'), comCont.map(x => engH("td", {
         key: x.r.id,
@@ -1013,15 +1154,25 @@
         className: "ei-fora-txt"
       }, "fora do valor") : p.u != null ? fmtUSD(comCont.reduce((a, x) => a + (p.q[x.r.id] || 0), 0) * p.u) : '—'));
     }), !linhas.length && engH("tr", null, engH("td", {
-      colSpan: comCont.length + 7,
+      colSpan: comCont.length + 8,
       className: "ec-vazio"
-    }, "Nenhum produto com esse filtro."))), engH("tfoot", null, engH("tr", {
+    }, "Nenhum produto com esse filtro."))), engH("tfoot", null, [['uq', 'Químicos a bordo (US$)', 'ei-mat-quim'], ['uc', 'Casing a bordo (US$)', 'ei-mat-cas']].map(([k, rot, cls]) => engH("tr", {
+      key: k,
+      className: 'ei-mat-tipo ' + cls
+    }, engH("td", {
+      colSpan: 6
+    }, rot), comCont.map(x => engH("td", {
+      key: x.r.id,
+      className: "ec-num"
+    }, fmtUSD(engInvValor(x.c)[k]))), engH("td", null), engH("td", {
+      className: "ec-num ei-tot-" + k
+    }, fmtUSD(vT[k])))), engH("tr", {
       className: "ei-mat-valor"
     }, engH("td", {
-      colSpan: 5
+      colSpan: 6
     }, engH("b", null, "Valor a bordo (US$)"), nFora ? engH("span", {
       className: "ei-fin-rod"
-    }, ' (sem as ' + nFora + ' química(s) desmarcada(s))') : null), comCont.map(x => engH("td", {
+    }, ' (sem os ' + nFora + ' produto(s) desmarcado(s))') : null), comCont.map(x => engH("td", {
       key: x.r.id,
       className: "ec-num"
     }, engH("b", null, fmtUSD(engInvValor(x.c).u)))), engH("td", null), engH("td", {
@@ -1176,11 +1327,11 @@
         x.cts.push(ct);
         rigs.set(r.id, x);
       }));
-      var cab = ['Sonda', 'Nome da sonda', 'Contrato', 'Cliente', 'Data da contagem', 'Responsável', 'SAP', 'Produto', 'Unidade', 'Quantidade a bordo', 'Observação'];
+      var cab = ['Sonda', 'Nome da sonda', 'Contrato', 'Cliente', 'Data da contagem', 'Responsável', 'SAP', 'Produto', 'Unidade', 'Quantidade a bordo', 'Observação', 'Tipo de material']; // e33: o tipo no fim
       var lin = [],
         hist = [],
         nCont = 0;
-      var lc = (x, c, i) => [engRigCod(x.r), x.r.name || '', x.cts.map(ct => ct.name).join(' | '), [...new Set(x.cts.map(ct => ct.clientName).filter(Boolean))].join(' | '), c ? engSerie(c.data) : '', c ? c.por || '' : '', i ? i.sap : '', i ? i.nome : c ? '(contagem sem produtos)' : '(sem contagem)', i ? i.unid : '', i ? i.qtd : '', c ? c.obs || '' : ''];
+      var lc = (x, c, i) => [engRigCod(x.r), x.r.name || '', x.cts.map(ct => ct.name).join(' | '), [...new Set(x.cts.map(ct => ct.clientName).filter(Boolean))].join(' | '), c ? engSerie(c.data) : '', c ? c.por || '' : '', i ? i.sap : '', i ? i.nome : c ? '(contagem sem produtos)' : '(sem contagem)', i ? i.unid : '', i ? i.qtd : '', c ? c.obs || '' : '', i ? ENG_INV_TIPO_TXT[engInvTipo(i)] : ''];
       [...rigs.values()].sort((a, b) => engRigCod(a.r).localeCompare(engRigCod(b.r), 'pt', {
         numeric: true
       })).forEach(x => {
@@ -1190,7 +1341,7 @@
         if (c && (c.itens || []).length) c.itens.forEach(i => lin.push(lc(x, c, i)));else lin.push(lc(x, c, null));
         cs.forEach(h => (h.itens || []).length ? h.itens.forEach(i => hist.push(lc(x, h, i))) : hist.push(lc(x, h, null)));
       });
-      var larg = [10, 22, 26, 16, 14, 18, 12, 38, 10, 14, 30];
+      var larg = [10, 22, 26, 16, 14, 18, 12, 38, 10, 14, 30, 14];
       return {
         file: engExpArquivo(nomeArq, [['Inventário', [cab, ...lin], larg, [4]], ['Histórico', [cab, ...hist], larg, [4]], ['Sobre', engExpSobre(t, cts, nome, [['Sondas', rigs.size], ['Sondas com contagem', nCont], ['Como ler', 'Aba Inventário: a última contagem de cada sonda (uma linha por produto). Aba Histórico: todas as contagens. Quantidade na unidade do produto.']]), [16, 90]]]),
         n: rigs.size,

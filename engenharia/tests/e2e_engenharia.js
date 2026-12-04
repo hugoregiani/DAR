@@ -130,6 +130,7 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await page.click('.hm-prev summary');
   await foto(page, '05_email');
   const e1 = await baixar(page, () => page.click('.hm-gerar'));
+  const avisoEmail = await page.waitForFunction(() => /E-mail do handover gerado/.test(document.body.innerText), null, {timeout: 6000}).then(() => 'E-mail do handover gerado', () => ''); // o aviso some em 8 s: conferido logo depois do download
   const m1 = lerEml(e1.txt);
   conf(e1.nome.endsWith('.eml') && e1.nome === 'HANDOVER - NS-32 - NORBE VIII - CIMENTACAO PRIMARIA 9 5-8 (7-MRL-99-RJS) - SO 460123456 - VIDA H123456.eml', 'arquivo .eml com o nome do assunto (sem acentos)', e1.nome);
   conf(m1.h['x-unsent'] === '1', 'X-Unsent: 1 (abre no Outlook como mensagem a enviar)');
@@ -152,13 +153,14 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   tem(/Embarcar até D-5/, 'corpo: comentários do handover');
   tem(/Hugo Regiani/, 'corpo: assinatura');
   conf(/HALAD-344/.test(m1.texto) && /460123456/.test(m1.texto), 'versão em texto também lista os itens');
-  // 300 lb com backup de 100% = 600
-  conf(/HALAD-344[^<]*<\/td><td[^>]*>[^<]*<\/td><td[^>]*>300<\/td><td[^>]*>100%<\/td><td[^>]*>600<\/td><td[^>]*>—<\/td><td[^>]*>600<\/td>/.test(H), 'química: previsto 300 + backup 100% = solicitado 600 (saldo na sonda: — , sem contagem)');
+  // 300 lb com backup de 100% = 600. e33: a tabela é a prévia do embarque — a coluna da operação (300), firme 300,
+  // backup 100%, firme + backup 600, contingência –, consumo total (pior cenário) 600, saldo —, a embarcar 600
+  conf(/HALAD-344[^<]*<\/td><td[^>]*>[^<]*<\/td><td[^>]*>300<\/td><td[^>]*>300<\/td><td[^>]*>100%<\/td><td[^>]*>600<\/td><td[^>]*>–<\/td><td[^>]*>600<\/td><td[^>]*>—<\/td><td[^>]*>600<\/td>/.test(H), 'química: previsto 300 + backup 100% = solicitado 600 (saldo na sonda: — , sem contagem)');
   if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'email_v1.html'), H);
 
   console.log('Depois do e-mail');
   await page.waitForTimeout(400);
-  conf(/E-mail do handover gerado/.test(await page.innerText('body')), 'aviso de e-mail gerado');
+  conf(/E-mail do handover gerado/.test(avisoEmail), 'aviso de e-mail gerado');
   await page.click('.db-tab:has-text("Lista")');
   conf(await page.locator('.hm-tag', {hasText: 'handover v1'}).count() === 1, 'lista mostra "✉ handover v1"');
   await page.click('.db-tab:has-text("Handovers")');
