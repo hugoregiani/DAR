@@ -2971,7 +2971,8 @@
     var hoje = todayStr();
     var cts = (db.contratos || []).filter(c => ids.includes(c.id));
     var cIdx = engCogsIdx();
-    /* e10: linha prevista em contingência leva o seu risco de não acontecer (0–100): conta × (1 − risco) */
+    /* e10: linha prevista em contingência leva o seu risco de não acontecer (0–100): conta × (1 − risco).
+       e32: só os itens PPU; química e casing chegam aqui já resolvidos pelo maior cenário (engMatCen), sem risco. */
     var mat = (l, prev) => (l || []).map(m => {
       var c = engCogsDe(cIdx, m);
       var o = {
@@ -2990,6 +2991,11 @@
         o.cogsManual = true;
       }
       if (prev && engRiscoItem(m) > 0) o.risco = engRiscoItem(m);
+      // e32: previsto de química/casing já vem pelo maior cenário (engMatCen); os dois cenários vão junto, para consulta
+      if (m.qCont) {
+        o.qtdFirme = m.qFirme;
+        o.qtdContingencia = m.qCont;
+      }
       return o;
     }).filter(m => m.qtd > 0);
     var fLin = m => m && m.risco > 0 ? Math.max(0, 1 - Math.min(100, m.risco) / 100) : 1;
@@ -3054,8 +3060,8 @@
         if (cb) o.cambio = cb.valor;
         return o;
       }) : [];
-      var pq = mat(j.chems, true),
-        pc = mat(j.casingNeeds, true),
+      var pq = mat(engMatCen(j.chems), true), // e32: química/casing pelo maior cenário (sem risco de linha)
+        pc = mat(engMatCen(j.casingNeeds), true),
         rq = c ? mat(c.quim) : [],
         rc = c ? mat(c.cas) : [];
       var ppuP = (j.ppuNeeds || []).filter(n => n && n.ref).map(n => {

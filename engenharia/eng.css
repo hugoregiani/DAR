@@ -685,3 +685,9 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .ho-sowbs{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
 .ho-sowbs b{color:var(--ink);font-family:var(--fm)}
 .ho-sowbs.err,.ho-sowbs.err b{color:#CC0000}
+/* e32: contingência da química/casing = cenário alternativo (sem risco, sem backup); operação em contingência */
+.rp-cen{font-size:10px;color:#6B3FA0;font-style:italic;margin-left:4px;white-space:nowrap}
+.rp-sum .rp-sum-cen{color:#4A148C}
+.eng-cen-tag{font-size:10px;color:#6B3FA0;font-weight:600;white-space:nowrap;margin-top:2px}
+.ho-tbl td .eng-cen-tag{text-align:right}
+.eng-cont-bloq{margin:0 0 10px}

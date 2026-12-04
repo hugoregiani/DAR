@@ -92,7 +92,7 @@
     var hoje = todayStr();
     var ops = (db.plannedJobs || []).filter(j => j.rigId === rigId && j.status !== PJ_STATUS.CANC && !j.ppuCons && String(j.date || '') >= hoje && (!ctSel || pjDoContrato(j, ctSel)));
     var m = new Map();
-    ops.forEach(j => (j.chems || []).forEach(q => {
+    ops.forEach(j => engMatCen(j.chems).forEach(q => { // e32: o maior cenário de cada química
       var s = String(q.sap || '').trim();
       if (!s) return;
       var x = m.get(s) || {
@@ -1109,7 +1109,9 @@
     unid: m.unit || m.unid || '',
     qtd: engNum(m.qty != null ? m.qty : m.qtd) || 0,
     cont: !!(prev && m.cont),
-    risco: prev ? engRiscoItem(m) : 0
+    risco: prev ? engRiscoItem(m) : 0,
+    qf: m.qFirme, // e32: os dois cenários da química/casing (engMatCen)
+    qc: m.qCont
   })).filter(m => m.qtd > 0 && (m.sap || m.nome));
   var engExpOps = ids => {
     var out = [];
@@ -1199,14 +1201,16 @@
     var lin = [];
     var cab, larg;
     if (k === 'quim' || k === 'cas') {
-      cab = [...ENG_EXP_CAB_OP, 'SAP', k === 'quim' ? 'Produto' : 'Descrição', 'Unidade', 'Qtd. prevista', 'Qtd. realizada', 'Data do serviço', 'Contingência (linha)', 'Risco da linha (%)'];
+      /* e32: química/casing em contingência não têm risco de linha: "Qtd. prevista" = o maior cenário (firme ou
+         contingência, sem backup); "Qtd. firme" e "Qtd. contingência" mostram os dois cenários */
+      cab = [...ENG_EXP_CAB_OP, 'SAP', k === 'quim' ? 'Produto' : 'Descrição', 'Unidade', 'Qtd. prevista', 'Qtd. realizada', 'Data do serviço', 'Qtd. firme', 'Qtd. contingência'];
       ops.forEach(o => {
         var c = o.j.ppuCons;
-        var prev = engExpMat(k === 'quim' ? o.j.chems : o.j.casingNeeds, true);
+        var prev = engExpMat(engMatCen(k === 'quim' ? o.j.chems : o.j.casingNeeds), true);
         var real = c ? engExpMat(k === 'quim' ? c.quim : c.cas) : [];
         var pares = engExpPares(prev, real);
         if (!pares.length) lin.push([...engExpColsOp(o), '', k === 'quim' ? '(sem produtos químicos)' : '(sem casing equipment)', '', '', '', c ? engSerie(c.data || o.j.date) : '', '', '']);
-        pares.forEach(x => lin.push([...engExpColsOp(o), x.p.sap, x.p.nome, x.p.unid, x.qp, c ? x.qr : '', c ? engSerie(c.data || o.j.date) : '', x.p.cont ? 'Sim' : 'Não', x.p.cont ? x.p.risco : 0]));
+        pares.forEach(x => lin.push([...engExpColsOp(o), x.p.sap, x.p.nome, x.p.unid, x.qp, c ? x.qr : '', c ? engSerie(c.data || o.j.date) : '', x.p.qf != null ? x.p.qf : '', x.p.qc ? x.p.qc : '']));
       });
       larg = [24, 14, 10, 20, 16, 30, 12, 9, 11, 11, 9, 12, 14, 16, 12, 38, 9, 12, 12, 12, 12, 12];
     } else {
@@ -1252,7 +1256,7 @@
     }
     var nOps = new Set(ops.map(o => o.j.id)).size;
     return {
-      file: engExpArquivo(nomeArq, [[t.titulo.replace('Consumo de produtos químicos', 'Consumo de químicos'), [cab, ...lin], larg, [6, nCab + (k === 'pes' ? 7 : 5)]], ['Sobre', engExpSobre(t, cts, nome, [['Operações', nOps], ['Linhas', lin.length], ['Como ler', 'Uma linha por operação' + (k === 'pes' ? ' e função' : ' e item') + '. Situação: Concluído = operação com consumo lançado (Qtd. realizada); Previsto = só o planejado. Risco (%): risco de a operação não acontecer (a receita, o COGS e as quantidades previstas contam × (1 − risco)). Contingência (linha) e Risco da linha (%): a linha em contingência conta × (1 − risco da linha), além do risco da operação (a Qtd. prevista é a quantidade planejada, sem o risco). Operações canceladas não entram.']]), [16, 90]]]),
+      file: engExpArquivo(nomeArq, [[t.titulo.replace('Consumo de produtos químicos', 'Consumo de químicos'), [cab, ...lin], larg, [6, nCab + (k === 'pes' ? 7 : 5)]], ['Sobre', engExpSobre(t, cts, nome, [['Operações', nOps], ['Linhas', lin.length], ['Como ler', 'Uma linha por operação' + (k === 'pes' ? ' e função' : ' e item') + '. Situação: Concluído = operação com consumo lançado (Qtd. realizada); Previsto = só o planejado. Risco (%): risco de a operação não acontecer (a receita, o COGS e as quantidades previstas contam × (1 − risco)). ' + (k === 'pes' ? 'Contingência (linha) e Risco da linha (%): a linha em contingência conta × (1 − risco da linha), além do risco da operação.' : 'Qtd. prevista: por produto, o maior cenário da operação — o firme ou a contingência (sem backup; a contingência de química/casing não tem risco de linha). Qtd. firme e Qtd. contingência: os dois cenários.') + ' Operações canceladas não entram.']]), [16, 90]]]),
       n: nOps,
       txt: nOps + ' operação(ões), ' + lin.length + ' linha(s)'
     };

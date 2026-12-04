@@ -4107,6 +4107,12 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .ho-sowbs{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
 .ho-sowbs b{color:var(--ink);font-family:var(--fm)}
 .ho-sowbs.err,.ho-sowbs.err b{color:#CC0000}
+/* e32: contingência da química/casing = cenário alternativo (sem risco, sem backup); operação em contingência */
+.rp-cen{font-size:10px;color:#6B3FA0;font-style:italic;margin-left:4px;white-space:nowrap}
+.rp-sum .rp-sum-cen{color:#4A148C}
+.eng-cen-tag{font-size:10px;color:#6B3FA0;font-weight:600;white-space:nowrap;margin-top:2px}
+.ho-tbl td .eng-cen-tag{text-align:right}
+.eng-cont-bloq{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -28838,7 +28844,7 @@ var loadDB = () => {
   } catch (_) {}
   return engQuimMig(migrateDB(JSON.parse(JSON.stringify(SEED_DB))));
 };
-var EARL_VERSION = 'EARL Forecast e31 (base v115)';
+var EARL_VERSION = 'EARL Forecast e32 (base v115)';
 var fnSafe = v => String(v == null ? '' : v).replace(/[\\/]/g, '-').replace(/["*?<>|:]/g, '').replace(/\s+/g, ' ').trim();
 var sanitizeFileName = fnSafe;
 var finalizeDateStr = m => {
@@ -44458,7 +44464,9 @@ function ResPicker({
   valor,
   valorLabel = 'US$ unit.',
   totalLabel = 'Total US$',
-  somaLabel = 'Total'
+  somaLabel = 'Total',
+  contCen,
+  contBloq
 }) {
   var [open, setOpen] = React.useState(false);
   var [q, setQ] = React.useState('');
@@ -44516,6 +44524,23 @@ function ResPicker({
     t: 0,
     sem: 0
   }) : null;
+  /* e32: químicas/casing (contCen): por produto, o maior cenário (firme ou contingência), sem backup */
+  if (rpSoma && contCen) {
+    var rpG = {};
+    (sel || []).forEach(x => {
+      var v = rpVal(x);
+      var g = rpG[baseK(x.key)] || (rpG[baseK(x.key)] = {
+        f: 0,
+        c: 0
+      });
+      if (v.u == null) return;
+      if (x.cont) g.c += v.t;else g.f += v.t;
+    });
+    rpSoma = {
+      t: Object.values(rpG).reduce((a, g) => a + Math.max(g.f, g.c), 0),
+      sem: rpSoma.sem
+    };
+  }
   var nCont = (sel || []).filter(x => x.cont).length;
   return React.createElement("div", {
     className: "rp"
@@ -44609,7 +44634,7 @@ function ResPicker({
     className: "rp-val rp-val-t"
   }, totalLabel), onCont && React.createElement("span", {
     className: "rp-cont-h"
-  }, "Conting\xEAncia \xB7 risco"), React.createElement("span", null)), sel.map(x => React.createElement("div", {
+  }, contCen ? "Conting\xEAncia" : "Conting\xEAncia \xB7 risco"), React.createElement("span", null)), sel.map(x => React.createElement("div", {
     key: x.key,
     className: cols + (x.cont ? ' is-cont' : '')
   }, showCode && React.createElement("span", {
@@ -44631,18 +44656,20 @@ function ResPicker({
     className: "rp-cont"
   }, React.createElement("label", {
     className: 'rp-cont-ck' + (x.cont ? ' on' : ''),
-    title: "Marque se esta linha pode ou n\xE3o acontecer e informe o risco de n\xE3o acontecer"
+    title: contBloq || (contCen ? "Cen\xE1rio alternativo da opera\xE7\xE3o (sem risco e sem backup): vale o maior cen\xE1rio \u2014 o firme com backup ou a conting\xEAncia" : "Marque se esta linha pode ou n\xE3o acontecer e informe o risco de n\xE3o acontecer")
   }, React.createElement("input", {
     type: "checkbox",
     checked: !!x.cont,
-    disabled: disabled,
+    disabled: disabled || !!contBloq && !x.cont,
     onChange: e => onCont(x.key, e.target.checked ? {
       cont: true,
-      chance: x.chance == null || x.chance === '' ? 100 : x.chance
+      chance: contCen ? null : x.chance == null || x.chance === '' ? 100 : x.chance
     } : {
       cont: false
     })
-  }), React.createElement("span", null, "Conting\xEAncia")), x.cont && React.createElement(React.Fragment, null, React.createElement("input", {
+  }), React.createElement("span", null, "Conting\xEAncia")), x.cont && contCen && React.createElement("i", {
+    className: "rp-cen"
+  }, "sem backup"), x.cont && !contCen && React.createElement(React.Fragment, null, React.createElement("input", {
     className: "qty-input rp-chance",
     type: "number",
     min: "0",
@@ -44668,14 +44695,18 @@ function ResPicker({
     onClick: () => onRemove(x.key)
   }, "\u2715")) : React.createElement("span", null))), rpSoma && React.createElement("div", {
     className: "rp-tot",
-    title: "Soma de quantidade \xD7 valor unit\xE1rio das linhas acima (valor cheio, sem descontar riscos)"
+    title: contCen ? "Por produto, o maior cen\xE1rio: o firme ou a conting\xEAncia (sem backup)" : "Soma de quantidade \xD7 valor unit\xE1rio das linhas acima (valor cheio, sem descontar riscos)"
   }, React.createElement("span", null, somaLabel), React.createElement("b", null, 'US$ ' + rpUsd(rpSoma.t)), rpSoma.sem > 0 && React.createElement("i", null, rpSoma.sem + ' linha(s) sem valor')), repetidos.length > 0 && React.createElement("div", {
     className: "rp-sum"
   }, repetidos.map(g => {
     var t = g.reduce((a, x) => a + (parseFloat(x.qty) || 0), 0);
+    // e32: química/casing com linha em contingência: os dois cenários e o que entra no consumo
+    var tc = contCen ? g.filter(x => x.cont).reduce((a, x) => a + (parseFloat(x.qty) || 0), 0) : 0;
+    var un = g[0].unit ? ' ' + g[0].unit : '';
     return React.createElement("span", {
-      key: g[0].key
-    }, React.createElement("b", null, (g[0].code ? g[0].code + ' · ' : '') + g[0].label), ' — ' + g.length + ' linhas · total ' + fmtNum(t) + (g[0].unit ? ' ' + g[0].unit : ''));
+      key: g[0].key,
+      className: tc ? 'rp-sum-cen' : undefined
+    }, React.createElement("b", null, (g[0].code ? g[0].code + ' · ' : '') + g[0].label), tc ? ' — firme ' + fmtNum(t - tc) + un + ' · contingência ' + fmtNum(tc) + un + ' (sem backup) → consumo previsto ' + fmtNum(Math.max(t - tc, tc)) + un + ' (o maior cenário)' : ' — ' + g.length + ' linhas · total ' + fmtNum(t) + un);
   }))) : React.createElement("div", {
     className: "rp-none"
   }, "Nenhum item selecionado."));
@@ -46713,7 +46744,7 @@ function App() {
     if (k === 'conc') return conc && !canc;
     if (k === 'atras') return !conc && !canc && String(pjEnd(j) || j.date || '') < todayStr();
     if (k === 'cont') return !!j.contingencia || linhas.some(n => n && n.cont);
-    if (k === 'risco') return rr > 0 || linhas.some(n => n && n.cont && n.chance != null && n.chance !== '' && Number(n.chance) < 100);
+    if (k === 'risco') return rr > 0 || ['ppuNeeds', 'peopleNeeds', 'equipNeeds'].some(kk => (Array.isArray(j[kk]) ? j[kk] : []).some(n => n && n.cont && n.chance != null && n.chance !== '' && Number(n.chance) < 100)); // e32
     if (k === 'fora') return rr >= 100;
     if (k === 'hoS') return !!(j.handoverId || j.hoEmailEm);
     if (k === 'hoN') return !(j.handoverId || j.hoEmailEm);
@@ -58779,6 +58810,7 @@ _Gerado por: ${user}_`;
       __tpl,
       ...draft
     } = draftIn || {};
+    draft = engContLimpo(draft); // e32: operação em contingência não guarda linha em contingência
     var t = draft.tipoOp || TIPOS_OP[0].op;
     var clean = {
       ...draft,
@@ -59099,19 +59131,35 @@ _Gerado por: ${user}_`;
       chance: null
     };
     var agg = (field, keyOf, map) => {
+      var cen = field === 'chems' || field === 'casingNeeds'; // e32: a contingência da química/casing é um cenário alternativo
       var o = {};
       ops.forEach(j => (j[field] || []).forEach(n => {
         var k0 = keyOf(n);
         if (!k0) return;
-        var ct = contDe(j, n);
+        var alt = !!(cen && n.cont);
+        var ct = contDe(j, alt ? null : n);
         var k = k0 + (ct.cont ? ':cont' : '');
         if (!o[k]) o[k] = {
           ...map(n),
           previsto: 0,
+          contQ: 0,
+          porOp: {},
           cont: ct.cont,
           chance: ct.chance
         };else if (ct.cont) o[k].chance = Math.max(Number(o[k].chance) || 0, Number(ct.chance) || 0);
-        o[k].previsto += parseFloat(n.qty) || 0;
+        // e32: firme (f) e contingência (c) de cada operação; a linha mostra o firme em "previsto" e a contingência em contQ
+        var qn = parseFloat(n.qty) || 0;
+        var po = o[k].porOp[j.id] || (o[k].porOp[j.id] = {
+          f: 0,
+          c: 0
+        });
+        if (alt) {
+          o[k].contQ += qn;
+          po.c += qn;
+        } else {
+          o[k].previsto += qn;
+          po.f += qn;
+        }
       }));
       return o;
     };
@@ -59134,7 +59182,7 @@ _Gerado por: ${user}_`;
     var linha = (k, it, tipo) => {
       var st = (hd[tipo] || {})[k] || {};
       var bu = st.backup != null && st.backup !== '' ? Number(st.backup) || 0 : it.cont ? 0 : hoBuDe(hd, tipo);
-      var nec = Math.round((Number(it.previsto) || 0) * (1 + bu / 100) * 100) / 100;
+      var nec = Math.round(engNecCen(it, bu) * 100) / 100; // e32: Σ por operação de max(firme × (1 + backup), contingência)
       var bordo = null;
       if (ab) bordo = it.sap && ab.bySap[String(it.sap)] != null ? ab.bySap[String(it.sap)] : ab.byNome[normNome(it.produto)] || 0;
       var dif = Math.max(0, Math.round((nec - (bordo || 0)) * 100) / 100);
@@ -62172,13 +62220,7 @@ _Gerado por: ${user}_`;
     }, React.createElement("input", {
       type: "checkbox",
       checked: !!d.contingencia,
-      onChange: e => {
-        var v = e.target.checked;
-        setPlanDraft(x => ({
-          ...x,
-          contingencia: v
-        }));
-      }
+      onChange: e => engMarcarOpCont(e.target.checked) // e32: marcar a operação desmarca a contingência das linhas
     }), React.createElement("span", null, "Opera\xE7\xE3o em conting\xEAncia (pode ou n\xE3o acontecer)")), d.contingencia ? engContRisco(d, set) : React.createElement("div", {
       className: "eng-help"
     }, 'Operação firme. Marque a caixa se ela pode ou não acontecer — aparece em roxo no Gantt.')), engRiscoCampo(d, set))), React.createElement("div", {
@@ -62187,8 +62229,9 @@ _Gerado por: ${user}_`;
       className: "eng-sec-h"
     }, React.createElement("span", {
       className: "eng-sec-n"
-    }, "3"), "Previs\xE3o de recursos"), React.createElement(ResPicker, _extends({
+    }, "3"), "Previs\xE3o de recursos"), engContBloqAviso(d), React.createElement(ResPicker, _extends({
       title: "Itens PPU",
+      contBloq: engContBloq(d),
       codeLabel: "Item PPU",
       disabled: travado,
       hint: ctObj ? 'Price list do contrato ' + ctObj.name : 'Escolha o contrato para listar os itens PPU',
@@ -62204,29 +62247,34 @@ _Gerado por: ${user}_`;
       title: "Qu\xEDmicas",
       codeLabel: "SAP",
       disabled: travado,
+      contCen: true,
+      contBloq: engContBloq(d),
       hint: "Banco de Dados \u2192 Qu\xEDmicas (busque pelo SAP ou pelo nome)",
       items: chemItems,
       sel: chemSel,
       valor: engVal27Cogs,
       valorLabel: 'COGS unit. US$',
       totalLabel: 'COGS total US$',
-      somaLabel: 'COGS das químicas (valor cheio)'
+      somaLabel: 'COGS das químicas (maior cenário)'
     }, opsChem)), React.createElement(ResPicker, _extends({
       title: "Casing equipment",
       codeLabel: "SAP",
       disabled: travado,
+      contCen: true,
+      contBloq: engContBloq(d),
       hint: "Cat\xE1logo do Banco de Dados \u2192 Casing equipment",
       items: casItems,
       sel: casSel,
       valor: engVal27Cogs,
       valorLabel: 'COGS unit. US$',
       totalLabel: 'COGS total US$',
-      somaLabel: 'COGS do casing (valor cheio)'
+      somaLabel: 'COGS do casing (maior cenário)'
     }, opsCas)), React.createElement(ResPicker, _extends({
       title: "Pessoal",
       showCode: false,
       qtyStep: "1",
       disabled: travado,
+      contBloq: engContBloq(d),
       hint: "Fun\xE7\xE3o e quantidade de pessoas",
       items: peItems,
       sel: peSel
@@ -62314,6 +62362,7 @@ _Gerado por: ${user}_`;
       showCode: false,
       qtyStep: "1",
       disabled: travado,
+      contBloq: engContBloq(d),
       hint: "S\xF3 o tipo e a quantidade \u2014 o equipamento espec\xEDfico \xE9 escolhido na mobiliza\xE7\xE3o",
       items: eqItems,
       sel: eqSel
@@ -62550,6 +62599,8 @@ _Gerado por: ${user}_`;
         cont: !!q.cont,
         chance: q.cont ? q.chance : null
       };
+      // e32: a contingência da química/casing (outro cenário do produto, sem backup) vai na mesma linha
+      if (Number(q.contQ) > 0) o.contQ = Math.round(Number(q.contQ) * 100) / 100;
       if (comLotes) {
         o.lotes = l;
         o.lote = l.map(x => x.lote).filter(Boolean).join(', ');
@@ -62640,8 +62691,12 @@ _Gerado por: ${user}_`;
     /* e10: as químicas sempre com a coluna "Saldo na sonda" (última contagem do Inventário das sondas, ou o DAR);
        o casing só quando houver saldo */
     var temBordo = (l, comLotes) => comLotes || (l || []).some(q => q.aBordo != null);
+    // e32: coluna "Contingência" (o outro cenário do produto, sem backup) só quando alguma linha tem
+    var temCen = l => (l || []).some(q => Number(q.contQ) > 0);
     var linhasMat = (l, comLotes) => (l || []).map(q => {
-      var r = [q.sap || '—', q.produto || '—', q.uom || '', hoNum(q.previsto), hoNum(q.backup) + '%', hoNum(q.necessidade)];
+      var r = [q.sap || '—', q.produto || '—', q.uom || '', hoNum(q.previsto)];
+      if (temCen(l)) r.push(Number(q.contQ) > 0 ? hoNum(q.contQ) : '—');
+      r.push(hoNum(q.backup) + '%', hoNum(q.necessidade));
       if (temBordo(l, comLotes)) r.push(hoNum(q.aBordo));
       r.push(hoNum(q.solicitado));
       r.push(q.embalagem ? q.embalagem.tipo + ' ' + fmtNum(q.embalagem.cap) + ' ' + (q.embalagem.uom || '') + (q.embalagem.n ? ' · ' + fmtNum(q.embalagem.n) + ' emb.' : '') : '—');
@@ -62650,7 +62705,9 @@ _Gerado por: ${user}_`;
       return r;
     });
     var headMat = (l, comLotes) => {
-      var h = ['SAP', 'Produto', 'Unid.', 'Previsto', 'Backup', 'Necessidade'];
+      var h = ['SAP', 'Produto', 'Unid.', 'Previsto'];
+      if (temCen(l)) h.push('Contingência (sem backup)');
+      h.push('Backup', 'Necessidade');
       if (temBordo(l, comLotes)) h.push('Saldo na sonda');
       h.push('Solicitado', 'Embalagem');
       if (comLotes) h.push('Lotes');
@@ -62690,9 +62747,11 @@ _Gerado por: ${user}_`;
     }
     sec('Químicas (' + quim.length + ')');
     add(quim.length ? mailTable(headMat(quim, true), linhasMat(quim, true)) : mailP('<span style="color:#8E979D">Nenhuma química prevista.</span>'));
-    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste. Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
+    var notaCen = l => temCen(l) ? ' Contingência: o outro cenário do produto na operação, sem backup; a necessidade atende o maior cenário (o firme com backup ou a contingência).' : ''; // e32
+    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste.' + hEsc(notaCen(quim)) + ' Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
     sec('Casing equipment (' + cas.length + ')');
     add(cas.length ? mailTable(headMat(cas, false), linhasMat(cas, false)) : mailP('<span style="color:#8E979D">Nenhum item de casing previsto.</span>'));
+    if (temCen(cas)) add(mailP('<span style="font-size:11.5px;color:#6B7280">' + hEsc(notaCen(cas).trim()) + '</span>'));
     sec('Equipamentos (' + eqp.length + ')');
     var eqBordo = eqp.some(e => e.aBordo != null);
     add(eqp.length ? mailTable(['Tipo', 'Previsto'].concat(eqBordo ? ['A bordo'] : []).concat(['Solicitado', 'Observação']), eqp.map(e => [e.label || '—', hoNum(e.previsto)].concat(eqBordo ? [hoNum(e.aBordo)] : []).concat([hoNum(e.solicitado), hoContTxt(e.cont, e.chance) || '—']))) : mailP('<span style="color:#8E979D">Nenhum equipamento previsto.</span>'));
@@ -62726,7 +62785,7 @@ _Gerado por: ${user}_`;
     var n2 = 1;
     var tt = t => ++n2 + '. ' + t.toUpperCase();
     if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'SO ' + soOp(o), wbsOp(o) ? 'WBS ' + wbsOp(o) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
-    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), 'previsto ' + hoNum(q.previsto), 'backup ' + hoNum(q.backup) + '%', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
+    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), 'previsto ' + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', 'backup ' + hoNum(q.backup) + '%', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
     tl(tt('Químicas'), quim.map(q => txtMat(q, true)));
     tl(tt('Casing equipment'), cas.map(q => txtMat(q, false)));
     tl(tt('Equipamentos'), eqp.map(e => [e.label, 'solicitado ' + hoNum(e.solicitado), 'previsto ' + hoNum(e.previsto), hoContTxt(e.cont, e.chance)].filter(Boolean).join(' · ')));
@@ -67173,7 +67232,8 @@ _Gerado por: ${user}_`;
     var hoje = todayStr();
     var cts = (db.contratos || []).filter(c => ids.includes(c.id));
     var cIdx = engCogsIdx();
-    /* e10: linha prevista em contingência leva o seu risco de não acontecer (0–100): conta × (1 − risco) */
+    /* e10: linha prevista em contingência leva o seu risco de não acontecer (0–100): conta × (1 − risco).
+       e32: só os itens PPU; química e casing chegam aqui já resolvidos pelo maior cenário (engMatCen), sem risco. */
     var mat = (l, prev) => (l || []).map(m => {
       var c = engCogsDe(cIdx, m);
       var o = {
@@ -67192,6 +67252,11 @@ _Gerado por: ${user}_`;
         o.cogsManual = true;
       }
       if (prev && engRiscoItem(m) > 0) o.risco = engRiscoItem(m);
+      // e32: previsto de química/casing já vem pelo maior cenário (engMatCen); os dois cenários vão junto, para consulta
+      if (m.qCont) {
+        o.qtdFirme = m.qFirme;
+        o.qtdContingencia = m.qCont;
+      }
       return o;
     }).filter(m => m.qtd > 0);
     var fLin = m => m && m.risco > 0 ? Math.max(0, 1 - Math.min(100, m.risco) / 100) : 1;
@@ -67256,8 +67321,8 @@ _Gerado por: ${user}_`;
         if (cb) o.cambio = cb.valor;
         return o;
       }) : [];
-      var pq = mat(j.chems, true),
-        pc = mat(j.casingNeeds, true),
+      var pq = mat(engMatCen(j.chems), true), // e32: química/casing pelo maior cenário (sem risco de linha)
+        pc = mat(engMatCen(j.casingNeeds), true),
         rq = c ? mat(c.quim) : [],
         rc = c ? mat(c.cas) : [];
       var ppuP = (j.ppuNeeds || []).filter(n => n && n.ref).map(n => {
@@ -68450,7 +68515,7 @@ _Gerado por: ${user}_`;
     var hoje = todayStr();
     var ops = (db.plannedJobs || []).filter(j => j.rigId === rigId && j.status !== PJ_STATUS.CANC && !j.ppuCons && String(j.date || '') >= hoje && (!ctSel || pjDoContrato(j, ctSel)));
     var m = new Map();
-    ops.forEach(j => (j.chems || []).forEach(q => {
+    ops.forEach(j => engMatCen(j.chems).forEach(q => { // e32: o maior cenário de cada química
       var s = String(q.sap || '').trim();
       if (!s) return;
       var x = m.get(s) || {
@@ -69467,7 +69532,9 @@ _Gerado por: ${user}_`;
     unid: m.unit || m.unid || '',
     qtd: engNum(m.qty != null ? m.qty : m.qtd) || 0,
     cont: !!(prev && m.cont),
-    risco: prev ? engRiscoItem(m) : 0
+    risco: prev ? engRiscoItem(m) : 0,
+    qf: m.qFirme, // e32: os dois cenários da química/casing (engMatCen)
+    qc: m.qCont
   })).filter(m => m.qtd > 0 && (m.sap || m.nome));
   var engExpOps = ids => {
     var out = [];
@@ -69557,14 +69624,16 @@ _Gerado por: ${user}_`;
     var lin = [];
     var cab, larg;
     if (k === 'quim' || k === 'cas') {
-      cab = [...ENG_EXP_CAB_OP, 'SAP', k === 'quim' ? 'Produto' : 'Descrição', 'Unidade', 'Qtd. prevista', 'Qtd. realizada', 'Data do serviço', 'Contingência (linha)', 'Risco da linha (%)'];
+      /* e32: química/casing em contingência não têm risco de linha: "Qtd. prevista" = o maior cenário (firme ou
+         contingência, sem backup); "Qtd. firme" e "Qtd. contingência" mostram os dois cenários */
+      cab = [...ENG_EXP_CAB_OP, 'SAP', k === 'quim' ? 'Produto' : 'Descrição', 'Unidade', 'Qtd. prevista', 'Qtd. realizada', 'Data do serviço', 'Qtd. firme', 'Qtd. contingência'];
       ops.forEach(o => {
         var c = o.j.ppuCons;
-        var prev = engExpMat(k === 'quim' ? o.j.chems : o.j.casingNeeds, true);
+        var prev = engExpMat(engMatCen(k === 'quim' ? o.j.chems : o.j.casingNeeds), true);
         var real = c ? engExpMat(k === 'quim' ? c.quim : c.cas) : [];
         var pares = engExpPares(prev, real);
         if (!pares.length) lin.push([...engExpColsOp(o), '', k === 'quim' ? '(sem produtos químicos)' : '(sem casing equipment)', '', '', '', c ? engSerie(c.data || o.j.date) : '', '', '']);
-        pares.forEach(x => lin.push([...engExpColsOp(o), x.p.sap, x.p.nome, x.p.unid, x.qp, c ? x.qr : '', c ? engSerie(c.data || o.j.date) : '', x.p.cont ? 'Sim' : 'Não', x.p.cont ? x.p.risco : 0]));
+        pares.forEach(x => lin.push([...engExpColsOp(o), x.p.sap, x.p.nome, x.p.unid, x.qp, c ? x.qr : '', c ? engSerie(c.data || o.j.date) : '', x.p.qf != null ? x.p.qf : '', x.p.qc ? x.p.qc : '']));
       });
       larg = [24, 14, 10, 20, 16, 30, 12, 9, 11, 11, 9, 12, 14, 16, 12, 38, 9, 12, 12, 12, 12, 12];
     } else {
@@ -69610,7 +69679,7 @@ _Gerado por: ${user}_`;
     }
     var nOps = new Set(ops.map(o => o.j.id)).size;
     return {
-      file: engExpArquivo(nomeArq, [[t.titulo.replace('Consumo de produtos químicos', 'Consumo de químicos'), [cab, ...lin], larg, [6, nCab + (k === 'pes' ? 7 : 5)]], ['Sobre', engExpSobre(t, cts, nome, [['Operações', nOps], ['Linhas', lin.length], ['Como ler', 'Uma linha por operação' + (k === 'pes' ? ' e função' : ' e item') + '. Situação: Concluído = operação com consumo lançado (Qtd. realizada); Previsto = só o planejado. Risco (%): risco de a operação não acontecer (a receita, o COGS e as quantidades previstas contam × (1 − risco)). Contingência (linha) e Risco da linha (%): a linha em contingência conta × (1 − risco da linha), além do risco da operação (a Qtd. prevista é a quantidade planejada, sem o risco). Operações canceladas não entram.']]), [16, 90]]]),
+      file: engExpArquivo(nomeArq, [[t.titulo.replace('Consumo de produtos químicos', 'Consumo de químicos'), [cab, ...lin], larg, [6, nCab + (k === 'pes' ? 7 : 5)]], ['Sobre', engExpSobre(t, cts, nome, [['Operações', nOps], ['Linhas', lin.length], ['Como ler', 'Uma linha por operação' + (k === 'pes' ? ' e função' : ' e item') + '. Situação: Concluído = operação com consumo lançado (Qtd. realizada); Previsto = só o planejado. Risco (%): risco de a operação não acontecer (a receita, o COGS e as quantidades previstas contam × (1 − risco)). ' + (k === 'pes' ? 'Contingência (linha) e Risco da linha (%): a linha em contingência conta × (1 − risco da linha), além do risco da operação.' : 'Qtd. prevista: por produto, o maior cenário da operação — o firme ou a contingência (sem backup; a contingência de química/casing não tem risco de linha). Qtd. firme e Qtd. contingência: os dois cenários.') + ' Operações canceladas não entram.']]), [16, 90]]]),
       n: nOps,
       txt: nOps + ' operação(ões), ' + lin.length + ' linha(s)'
     };
@@ -70307,7 +70376,9 @@ _Gerado por: ${user}_`;
         nome: nome || '—',
         qty: n.qty,
         unit: n.unit || '',
-        risco: engRiscoItem(n)
+        // e32: química/casing em contingência não têm risco (são o cenário alternativo do produto)
+        risco: k === 'chems' || k === 'casingNeeds' ? null : engRiscoItem(n),
+        cen: k === 'chems' || k === 'casingNeeds'
       });
     }));
     return o;
@@ -70457,9 +70528,21 @@ _Gerado por: ${user}_`;
       var novo = {
         ...pj
       };
+      var trocados = [];
       ENG_CONT_LISTAS.forEach(([k]) => {
         if (!Array.isArray(pj[k])) return;
+        /* e32: na química e no casing, a contingência é o cenário alternativo do produto: usada, ela fica no lugar das
+           linhas firmes do mesmo produto (um dos dois cenários aconteceu); não usada, sai e o firme fica */
+        var cen = k === 'chems' || k === 'casingNeeds';
+        var usadosK = new Set();
+        if (cen) pj[k].forEach((n, i) => {
+          if (n && n.cont && resp[k + ':' + i] !== 'nao') usadosK.add(engCenK(n));
+        });
         novo[k] = pj[k].map((n, i) => {
+          if (n && !n.cont && usadosK.has(engCenK(n))) {
+            trocados.push(n.name || n.sap || '—');
+            return null;
+          }
           if (!n || !n.cont) return n;
           var it = itens.find(x => x.key === k + ':' + i);
           if (resp[k + ':' + i] === 'nao') {
@@ -70478,7 +70561,7 @@ _Gerado por: ${user}_`;
       novo.contingencia = false;
       novo.riscoRec = 0;
       novo.risco = null;
-      var det = [usados.length ? 'usadas: ' + usados.map(x => x.nome).join(', ') : '', tirados.length ? 'não usadas (saíram): ' + tirados.map(x => x.nome).join(', ') : '', pj.contingencia ? 'deixou de ser operação em contingência' : '', rr > 0 ? 'risco de não acontecer ' + rr + '% → 0%' : ''].filter(Boolean).join(' · ');
+      var det = [usados.length ? 'usadas: ' + usados.map(x => x.nome).join(', ') : '', trocados.length ? 'contingência no lugar do firme: ' + [...new Set(trocados)].join(', ') : '', tirados.length ? 'não usadas (saíram): ' + tirados.map(x => x.nome).join(', ') : '', pj.contingencia ? 'deixou de ser operação em contingência' : '', rr > 0 ? 'risco de não acontecer ' + rr + '% → 0%' : ''].filter(Boolean).join(' · ');
       updateDB(x => ({
         ...x,
         plannedJobs: comLog((x.plannedJobs || []).map(j => j.id === pj.id ? novo : j), [pj.id], logE('Contingências resolvidas para concluir', {
@@ -70514,7 +70597,7 @@ _Gerado por: ${user}_`;
       className: "ec-cons-id"
     }, [rigFmt(rig), pj.date ? fmtD(pj.date) : '', ct ? ct.name : ''].filter(Boolean).join(' · ')), engH("div", {
       className: "ec-conc-nota"
-    }, itens.length ? 'Antes de concluir, diga se cada item em contingência foi usado. A operação não pode ser concluída com itens ainda em contingência: os usados ficam como itens normais; os não usados saem da operação.' : 'Nenhum item em contingência.'), pj.contingencia ? engH("div", {
+    }, itens.length ? 'Antes de concluir, diga se cada item em contingência foi usado. A operação não pode ser concluída com itens ainda em contingência: os usados ficam como itens normais; os não usados saem da operação.' : 'Nenhum item em contingência.', itens.some(x => x.cen) ? ' Química e casing: a contingência é o outro cenário do produto — se foi usada, ela fica no lugar da quantidade firme do mesmo produto.' : ''), pj.contingencia ? engH("div", {
       className: "ec-aviso ec-conc-op"
     }, 'Esta operação está em contingência (risco ' + fmtNum(rr) + '% de não acontecer). Ao concluir, ela deixa de ser contingência e entra inteira na receita e no COGS (risco 0%).') : rr > 0 ? engH("div", {
       className: "ec-aviso ec-conc-op"
@@ -70539,7 +70622,7 @@ _Gerado por: ${user}_`;
       style: {
         whiteSpace: 'nowrap'
       }
-    }, it.qty != null && it.qty !== '' ? fmtNum(engNum(it.qty) || 0) + (it.unit ? ' ' + it.unit : '') : '—'), engH("td", null, fmtNum(it.risco) + '%'), engH("td", {
+    }, it.qty != null && it.qty !== '' ? fmtNum(engNum(it.qty) || 0) + (it.unit ? ' ' + it.unit : '') : '—'), engH("td", null, it.risco == null ? 'cenário' : fmtNum(it.risco) + '%'), engH("td", {
       style: {
         whiteSpace: 'nowrap'
       }
@@ -70713,7 +70796,7 @@ _Gerado por: ${user}_`;
       var u = engUsdLinha(q, p, data);
       if (u != null) rec += u;else semPreco++;
     });
-    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : (j.chems || []).concat(j.casingNeeds || []));
+    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : engMatCen(j.chems).concat(engMatCen(j.casingNeeds))); // e32: o maior cenário
     v = {
       rec,
       cogs: cg.u,
@@ -70812,7 +70895,8 @@ _Gerado por: ${user}_`;
 
   /* ---- 6. receita e COGS na janela da operação (ao vivo, com a contingência e o risco) ----
      receita = Σ itens PPU × preço vigente na data × (1 − risco da linha) × (1 − risco da operação);
-     COGS = Σ químicas e casing × COGS unitário × (1 − risco da linha) × (1 − risco da operação).
+     COGS = Σ químicas e casing × COGS unitário × (1 − risco da operação); e32: por produto, o maior cenário (firme ou
+     contingência), sem risco de linha.
      Risco 100% = não acontece (conta 0); 0% = acontece (conta inteiro). */
   var engResumoOp = d => {
     if (!d || d.__tpl) return null;
@@ -70841,11 +70925,9 @@ _Gerado por: ${user}_`;
     var cgC = 0,
       cg = 0,
       semCogs = 0;
-    (d.chems || []).concat(d.casingNeeds || []).forEach(m => {
-      if (!m || !(m.sap || m.name)) return;
-      var q = engNum(m.qty) || 0;
-      if (!q) return;
-      if (m.cont) nCont++;
+    // e32: química/casing em contingência = cenário alternativo, sem risco: entra o maior cenário de cada produto
+    engMatCen(d.chems).concat(engMatCen(d.casingNeeds)).forEach(m => {
+      var q = m.qty;
       var c = engCogsDe(idx, m);
       var cu = c ? engNum(c.usd) : null;
       if (cu == null) {
@@ -70853,7 +70935,7 @@ _Gerado por: ${user}_`;
         return;
       }
       cgC += q * cu;
-      cg += q * cu * (1 - engRiscoItem(m) / 100);
+      cg += q * cu;
     });
     rec *= fOp;
     cg *= fOp;
@@ -72715,8 +72797,9 @@ _Gerado por: ${user}_`;
       var cc = engCogsDe(idx, n);
       return cc ? engNum(cc.usd) : null;
     };
-    var quim = junta(pj.chems, c.quim, engKeyMat, mat, cogsU);
-    var cas = junta(pj.casingNeeds, c.cas, engKeyMat, mat, cogsU);
+    // e32: o previsto de química/casing é o maior cenário de cada produto (firme ou contingência)
+    var quim = junta(engMatCen(pj.chems), c.quim, engKeyMat, mat, cogsU);
+    var cas = junta(engMatCen(pj.casingNeeds), c.cas, engKeyMat, mat, cogsU);
     var dur = Number(pj.durationDays) || 1;
     var pesPrev = (pj.peopleNeeds || []).map(n => ({
       funcao: n.funcao,
@@ -73074,17 +73157,25 @@ _Gerado por: ${user}_`;
     title: "Handover para o campo: escolha a sonda, marque as opera\xE7\xF5es (uma ou v\xE1rias), confira o embarque e gere o e-mail (.eml)",
     onClick: () => engHoAbrirSel(null, planF && Array.isArray(planF.rig) && planF.rig.length === 1 ? planF.rig[0] : '')
   }, "✉ Handover");
-  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome; ":cont")
+  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome; ":cont" =
+  // operação em contingência). e32: {f: firme, c: contingência da linha} (a contingência da química/casing é o outro
+  // cenário do produto, na mesma linha)
   var engHoQtdOp = (j, campo, pref) => {
     var o = {};
     (j[campo] || []).forEach(n => {
       var k0 = n && (n.sap || n.name) ? pref + (n.sap || normNome(n.name)) : '';
       if (!k0) return;
-      var k = k0 + (n.cont || j.contingencia ? ':cont' : '');
-      o[k] = (o[k] || 0) + (parseFloat(n.qty) || 0);
+      var k = k0 + (j.contingencia ? ':cont' : '');
+      var x = o[k] || (o[k] = {
+        f: 0,
+        c: 0
+      });
+      if (n.cont) x.c += parseFloat(n.qty) || 0;else x.f += parseFloat(n.qty) || 0;
     });
     return o;
   };
+  // célula da prévia: "50" / "50 · cont. 80" / "cont. 80"
+  var engHoQtdTxt = v => !v || !v.f && !v.c ? '' : [v.f ? fmtNum(v.f) : '', v.c ? 'cont. ' + fmtNum(v.c) : ''].filter(Boolean).join(' · ');
   var engHoOpRot = j => (j.date ? fmtD(j.date) : 'sem data') + ' · ' + engNomeOp(j) + (engTitOp(j) && j.well ? ' (' + j.well + ')' : '') + ' · ' + (tipoTxt(j) || j.tipoOp || '') + (j.casing ? ' ' + j.casing : '');
   /* e31 (correção pedida pelo Hugo, 04/12/2026): "as informações de SO, WBS e VIDA são individuais por operação".
      Como já era a VIDA (hd.vida = da operação principal, hd.pjId; hd.vidas = das outras), a SO fica em hd.so/hd.sos e a
@@ -73189,9 +73280,11 @@ _Gerado por: ${user}_`;
     };
     var excelPrevia = () => {
       if (!c) return;
-      var cab = ['SAP', 'Produto', 'Unidade', ...qOps.map(o => engHoOpRot(o.j)), 'Consumo total', 'Backup %', 'Necessidade c/ backup', 'A bordo', 'A embarcar'];
-      var lin = (l, k) => l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...qOps.map(o => o[k][q.key] || ''), q.previsto, q.backup, q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0]);
-      var larg = [12, 40, 9, ...qOps.map(() => 22), 13, 10, 18, 11, 12];
+      var cab = ['SAP', 'Produto', 'Unidade', ...qOps.map(o => engHoOpRot(o.j)), 'Consumo total (firme)', 'Contingência (sem backup)', 'Backup %', 'Necessidade c/ backup', 'A bordo', 'A embarcar'];
+      // e32: a célula da operação é o firme (número) ou o texto "50 · cont. 80" quando há contingência
+      var celX = v => !v ? '' : v.c ? engHoQtdTxt(v) : v.f || '';
+      var lin = (l, k) => l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...qOps.map(o => celX(o[k][q.key])), q.previsto, Number(q.contQ) || '', q.backup, q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0]);
+      var larg = [12, 40, 9, ...qOps.map(() => 22), 13, 14, 10, 18, 11, 12];
       engBaixarXlsx('Previa handover ' + (engRigCod(rig) || 'sonda') + ' ' + todayStr(), [['Químicas', [cab, ...lin(c.quim, 'q')], larg], ['Casing', [cab, ...lin(c.cas, 'c')], larg], ['Operações', [['Sonda', 'Data', 'Poço', 'Título', 'Operação', 'Contrato', 'Contingência'], ...selOps.map(j => [rigFmt(rig), j.date ? fmtD(j.date) : '', j.well || '', engTitOp(j), tipoTxt(j) || j.tipoOp || '', (ctDoJob(j) || {}).name || j.contratoLabel || '', j.contingencia ? 'Sim' : 'Não'])], [24, 12, 18, 30, 26, 30, 13]]]);
     };
     var tabela = (tit, linhas, k, cls) => engH("div", {
@@ -73230,9 +73323,9 @@ _Gerado por: ${user}_`;
       }, "conting\xEAncia")), engH("td", null, q.uom || ''), qOps.map(o => engH("td", {
         key: o.j.id,
         className: "ec-num"
-      }, o[k][q.key] ? fmtNum(o[k][q.key]) : '–')), engH("td", {
+      }, engHoQtdTxt(o[k][q.key]) || '–')), engH("td", {
         className: "ec-num"
-      }, fmtNum(q.previsto)), engH("td", {
+      }, fmtNum(q.previsto), engCenTag(q)), engH("td", {
         className: "ec-num"
       }, fmtNum(q.backup) + '%'), engH("td", {
         className: "ec-num"
@@ -73362,7 +73455,7 @@ _Gerado por: ${user}_`;
       className: "eng-hosel-vazio"
     }, "Marque as opera\xE7\xF5es acima para ver o embarque.") : engH(React.Fragment, null, engH("div", {
       className: "eng-help eng-hosel-res"
-    }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing), 0% nas linhas em contingência — ajuste no passo dos itens. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : ''), tabela('Químicas', c.quim, 'q', 'eng-hosel-quim'), tabela('Casing equipment', c.cas, 'c', 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
+    }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing) no firme; a contingência da química/casing é o outro cenário, sem backup, e vale o maior (firme + backup ou a contingência) — ajuste no passo dos itens. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : ''), tabela('Químicas', c.quim, 'q', 'eng-hosel-quim'), tabela('Casing equipment', c.cas, 'c', 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
       className: "hm-sec ec-sec"
     }, 'Handovers enviados desta sonda (' + envs.length + ')'), envs.length ? engH("div", {
       className: "tbl-scroll"
@@ -73528,6 +73621,129 @@ _Gerado por: ${user}_`;
       }))
     }, "Continuar \u2192"))));
   };
+
+  /* ================= e32 (pedido do Hugo, 04/12/2026) ================= */
+
+  /* ---- Química e casing em contingência: cenário alternativo, sem risco e sem backup ----
+     Pedido: "os produtos assinalados como contingência não devem ter um percentual de risco individual, devem ser
+     contabilizados para o consumo sem back up, porém deve ser levado em consideração toda a operação para o cálculo
+     da química necessária". Ex.: D-Air 50 gal firme + D-Air 80 gal em contingência na mesma operação = um dos dois
+     cenários acontece. Firme: 50 + 50 (BU) = 100; contingência: 80 + 0 (BU) = 80. Necessário = 100 (o maior; atende
+     os dois). Itens PPU (e pessoal/equipamentos) continuam com o risco de cada linha.
+     Decisão do Hugo (pergunta desta entrega): no COGS e no consumo previsto entra o MAIOR cenário, sem backup
+     (no exemplo, 80 gal).
+     - por operação e produto: firme = Σ linhas sem contingência; cont = Σ linhas em contingência;
+       consumo (COGS, Indicadores, planilha, inventário) = max(firme, cont);
+       necessidade do handover = max(firme × (1 + backup), cont), somada operação a operação (hoCalc, patch_e32.py).
+     - na operação inteira em contingência, as linhas não podem ter contingência individual (evita contar o risco duas
+       vezes): a caixinha das linhas fica bloqueada, marcar a operação desmarca as linhas e salvar limpa as antigas. */
+  var engCenK = n => n && n.sap ? 's:' + String(n.sap).trim() : 'n:' + normNome(n && (n.name || n.nome) || '');
+  // produtos de uma lista (chems/casingNeeds): [{k, sap, name, unit, f (firme), c (contingência), qty = max(f, c)}]
+  var engCenMat = lista => {
+    var m = new Map();
+    (lista || []).forEach(n => {
+      if (!n || !(n.sap || n.name)) return;
+      var q = engNum(n.qty) || 0;
+      var k = engCenK(n);
+      var x = m.get(k) || {
+        k,
+        sap: n.sap || '',
+        name: n.name || n.sap || '',
+        unit: n.unit || '',
+        f: 0,
+        c: 0
+      };
+      if (n.cont) x.c += q;else x.f += q;
+      m.set(k, x);
+    });
+    return [...m.values()].map(x => ({
+      ...x,
+      qty: Math.max(x.f, x.c)
+    }));
+  };
+  // a lista já resolvida (uma linha por produto, quantidade = o maior cenário, sem contingência): é o que entra no
+  // COGS e no consumo previsto
+  var engMatCen = lista => engCenMat(lista).filter(x => x.qty > 0).map(x => ({
+    sap: x.sap,
+    name: x.name,
+    unit: x.unit,
+    qty: x.qty,
+    qFirme: x.f,
+    qCont: x.c
+  }));
+  // necessidade de uma linha do handover: Σ por operação de max(firme × (1 + backup), contingência)
+  var engNecCen = (it, bu) => {
+    var f = 1 + (Number(bu) || 0) / 100;
+    var po = it && it.porOp;
+    if (!po || !Object.keys(po).length) return (Number(it && it.previsto) || 0) * f;
+    return Object.values(po).reduce((a, p) => a + Math.max((p.f || 0) * f, p.c || 0), 0);
+  };
+  // consumo previsto de uma linha do handover (sem backup): Σ por operação do maior cenário, max(firme, contingência)
+  var engConsCen = it => {
+    var po = it && it.porOp;
+    var v = po && Object.keys(po).length ? Object.values(po).reduce((a, p) => a + Math.max(p.f || 0, p.c || 0), 0) : Number(it && it.previsto) || 0;
+    return Math.round(v * 100) / 100;
+  };
+  // selo da linha do handover com contingência (químicas e casing): "contingência 80 (sem backup) · maior cenário"
+  var engCenTag = q => q && Number(q.contQ) > 0 ? engH("div", {
+    className: "eng-cen-tag",
+    title: 'Cenário de contingência (sem backup). A necessidade atende o maior cenário de cada operação: firme + backup ou a contingência.'
+  }, 'contingência ' + fmtNum(q.contQ) + (q.uom ? ' ' + q.uom : '') + ' (sem backup)') : null;
+
+  /* ---- operação inteira em contingência: sem contingência nas linhas ---- */
+  var ENG_CONT_LIN = ['ppuNeeds', 'chems', 'casingNeeds', 'peopleNeeds', 'equipNeeds'];
+  var engContBloq = d => d && d.contingencia ? 'A operação inteira já está em contingência: as linhas não podem ter contingência individual (para não contar o risco duas vezes).' : null;
+  var engNContLin = d => ENG_CONT_LIN.reduce((a, k) => a + (Array.isArray(d && d[k]) ? d[k].filter(n => n && n.cont).length : 0), 0);
+  // as listas da operação sem a contingência das linhas (o que muda; {} se nada)
+  var engSemContLinhas = d => {
+    var o = {};
+    ENG_CONT_LIN.forEach(k => {
+      if (!Array.isArray(d && d[k]) || !d[k].some(n => n && n.cont)) return;
+      o[k] = d[k].map(n => {
+        if (!n || !n.cont) return n;
+        var m = {
+          ...n,
+          cont: false
+        };
+        delete m.chance;
+        return m;
+      });
+    });
+    return o;
+  };
+  // ao salvar: operação em contingência não guarda linha em contingência
+  var engContLimpo = d => d && d.contingencia && engNContLin(d) ? {
+    ...d,
+    ...engSemContLinhas(d)
+  } : d;
+  // marcar a caixa "Operação em contingência": desmarca a contingência das linhas (e avisa)
+  var engMarcarOpCont = v => setPlanDraft(x => {
+    if (!x) return x;
+    var n = v ? engNContLin(x) : 0;
+    if (n) {
+      setOkMsg(n + ' linha(s) deixaram de ser contingência individual: a operação inteira ficou em contingência');
+      setTimeout(() => setOkMsg(''), 6000);
+    }
+    return {
+      ...x,
+      contingencia: v,
+      ...(n ? engSemContLinhas(x) : {})
+    };
+  });
+  // aviso na seção "Previsão de recursos" da operação em contingência que ainda tem linhas em contingência (de antes)
+  var engContBloqAviso = d => {
+    var n = d && d.contingencia ? engNContLin(d) : 0;
+    return n ? engH("div", {
+      className: "ec-aviso eng-cont-bloq"
+    }, engContBloq(d) + ' ' + n + ' linha(s) ainda estão marcadas; ao salvar, elas deixam de ser contingência individual. ', engH("button", {
+      type: "button",
+      className: "btn-o eng-cont-bloq-ok",
+      onClick: () => setPlanDraft(x => x ? {
+        ...x,
+        ...engSemContLinhas(x)
+      } : x)
+    }, "Desmarcar agora")) : null;
+  };
   var renderHandover = () => {
     var hd = hoDraft;
     if (!hd) return null;
@@ -73671,7 +73887,7 @@ _Gerado por: ${user}_`;
         ...(x[tipo] || {}),
         ...Object.fromEntries(linhas.map(q => [q.key, {
           ...((x[tipo] || {})[q.key] || {}),
-          solicitado: q.previsto
+          solicitado: engConsCen(q) // e32: o maior cenário de cada operação (sem backup)
         }]))
       }
     }));
@@ -73738,7 +73954,7 @@ _Gerado por: ${user}_`;
         title: "Embalagem padr\xE3o do material (Ajustes \u2192 Qu\xEDmicas \u2192 \uD83D\uDCE6)"
       }, '📦 ' + embTxt(q.emb) + (q.emb.capM > 0 ? Number(q.solicitado) > 0 ? ' · ' + fmtNum(embQtd(q.emb, Number(q.solicitado))) + ' emb.' : '' : ' · unidade diferente da química') + (multOk ? '' : ' — use múltiplo de ' + fmtNum(q.emb.capM) + ' ' + (q.uom || '')))), React.createElement("td", null, q.uom || '—'), React.createElement("td", {
         className: "r mono"
-      }, fmtNum(q.previsto)), React.createElement("td", {
+      }, fmtNum(q.previsto), engCenTag(q)), React.createElement("td", {
         className: "r"
       }, React.createElement("input", {
         className: "qty-input",

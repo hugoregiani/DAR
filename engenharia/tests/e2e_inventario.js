@@ -211,7 +211,7 @@ const arqX = (nome, b64) => ({name: nome, mimeType: 'application/vnd.openxmlform
 
   const Q = await lerXlsx(page, qui.buf);
   const q = Q['Consumo de químicos'];
-  conf(q[0].join('|') === 'Contrato|Cliente|Sonda|Nome da sonda|Poço|Operação|Data da operação|Duração (dias)|Situação|Contingência|Risco (%)|SO|WBS|ID da operação|SAP|Produto|Unidade|Qtd. prevista|Qtd. realizada|Data do serviço|Contingência (linha)|Risco da linha (%)', 'consumo de químicos: colunas (e10: com a contingência e o risco da linha)', q[0]);
+  conf(q[0].join('|') === 'Contrato|Cliente|Sonda|Nome da sonda|Poço|Operação|Data da operação|Duração (dias)|Situação|Contingência|Risco (%)|SO|WBS|ID da operação|SAP|Produto|Unidade|Qtd. prevista|Qtd. realizada|Data do serviço|Qtd. firme|Qtd. contingência', 'consumo de químicos: colunas (e32: “Qtd. firme” e “Qtd. contingência” no lugar do risco da linha)', q[0]);
   const lin = id => q.filter(l => l[13] === id);
   conf(!lin('opX').length, 'operação cancelada não entra');
   const a = lin('opA');

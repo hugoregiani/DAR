@@ -52,7 +52,9 @@
         nome: nome || '—',
         qty: n.qty,
         unit: n.unit || '',
-        risco: engRiscoItem(n)
+        // e32: química/casing em contingência não têm risco (são o cenário alternativo do produto)
+        risco: k === 'chems' || k === 'casingNeeds' ? null : engRiscoItem(n),
+        cen: k === 'chems' || k === 'casingNeeds'
       });
     }));
     return o;
@@ -202,9 +204,21 @@
       var novo = {
         ...pj
       };
+      var trocados = [];
       ENG_CONT_LISTAS.forEach(([k]) => {
         if (!Array.isArray(pj[k])) return;
+        /* e32: na química e no casing, a contingência é o cenário alternativo do produto: usada, ela fica no lugar das
+           linhas firmes do mesmo produto (um dos dois cenários aconteceu); não usada, sai e o firme fica */
+        var cen = k === 'chems' || k === 'casingNeeds';
+        var usadosK = new Set();
+        if (cen) pj[k].forEach((n, i) => {
+          if (n && n.cont && resp[k + ':' + i] !== 'nao') usadosK.add(engCenK(n));
+        });
         novo[k] = pj[k].map((n, i) => {
+          if (n && !n.cont && usadosK.has(engCenK(n))) {
+            trocados.push(n.name || n.sap || '—');
+            return null;
+          }
           if (!n || !n.cont) return n;
           var it = itens.find(x => x.key === k + ':' + i);
           if (resp[k + ':' + i] === 'nao') {
@@ -223,7 +237,7 @@
       novo.contingencia = false;
       novo.riscoRec = 0;
       novo.risco = null;
-      var det = [usados.length ? 'usadas: ' + usados.map(x => x.nome).join(', ') : '', tirados.length ? 'não usadas (saíram): ' + tirados.map(x => x.nome).join(', ') : '', pj.contingencia ? 'deixou de ser operação em contingência' : '', rr > 0 ? 'risco de não acontecer ' + rr + '% → 0%' : ''].filter(Boolean).join(' · ');
+      var det = [usados.length ? 'usadas: ' + usados.map(x => x.nome).join(', ') : '', trocados.length ? 'contingência no lugar do firme: ' + [...new Set(trocados)].join(', ') : '', tirados.length ? 'não usadas (saíram): ' + tirados.map(x => x.nome).join(', ') : '', pj.contingencia ? 'deixou de ser operação em contingência' : '', rr > 0 ? 'risco de não acontecer ' + rr + '% → 0%' : ''].filter(Boolean).join(' · ');
       updateDB(x => ({
         ...x,
         plannedJobs: comLog((x.plannedJobs || []).map(j => j.id === pj.id ? novo : j), [pj.id], logE('Contingências resolvidas para concluir', {
@@ -259,7 +273,7 @@
       className: "ec-cons-id"
     }, [rigFmt(rig), pj.date ? fmtD(pj.date) : '', ct ? ct.name : ''].filter(Boolean).join(' · ')), engH("div", {
       className: "ec-conc-nota"
-    }, itens.length ? 'Antes de concluir, diga se cada item em contingência foi usado. A operação não pode ser concluída com itens ainda em contingência: os usados ficam como itens normais; os não usados saem da operação.' : 'Nenhum item em contingência.'), pj.contingencia ? engH("div", {
+    }, itens.length ? 'Antes de concluir, diga se cada item em contingência foi usado. A operação não pode ser concluída com itens ainda em contingência: os usados ficam como itens normais; os não usados saem da operação.' : 'Nenhum item em contingência.', itens.some(x => x.cen) ? ' Química e casing: a contingência é o outro cenário do produto — se foi usada, ela fica no lugar da quantidade firme do mesmo produto.' : ''), pj.contingencia ? engH("div", {
       className: "ec-aviso ec-conc-op"
     }, 'Esta operação está em contingência (risco ' + fmtNum(rr) + '% de não acontecer). Ao concluir, ela deixa de ser contingência e entra inteira na receita e no COGS (risco 0%).') : rr > 0 ? engH("div", {
       className: "ec-aviso ec-conc-op"
@@ -284,7 +298,7 @@
       style: {
         whiteSpace: 'nowrap'
       }
-    }, it.qty != null && it.qty !== '' ? fmtNum(engNum(it.qty) || 0) + (it.unit ? ' ' + it.unit : '') : '—'), engH("td", null, fmtNum(it.risco) + '%'), engH("td", {
+    }, it.qty != null && it.qty !== '' ? fmtNum(engNum(it.qty) || 0) + (it.unit ? ' ' + it.unit : '') : '—'), engH("td", null, it.risco == null ? 'cenário' : fmtNum(it.risco) + '%'), engH("td", {
       style: {
         whiteSpace: 'nowrap'
       }
@@ -458,7 +472,7 @@
       var u = engUsdLinha(q, p, data);
       if (u != null) rec += u;else semPreco++;
     });
-    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : (j.chems || []).concat(j.casingNeeds || []));
+    var cg = engCogsSoma(C.idx, real ? (c.quim || []).concat(c.cas || []) : engMatCen(j.chems).concat(engMatCen(j.casingNeeds))); // e32: o maior cenário
     v = {
       rec,
       cogs: cg.u,
@@ -557,7 +571,8 @@
 
   /* ---- 6. receita e COGS na janela da operação (ao vivo, com a contingência e o risco) ----
      receita = Σ itens PPU × preço vigente na data × (1 − risco da linha) × (1 − risco da operação);
-     COGS = Σ químicas e casing × COGS unitário × (1 − risco da linha) × (1 − risco da operação).
+     COGS = Σ químicas e casing × COGS unitário × (1 − risco da operação); e32: por produto, o maior cenário (firme ou
+     contingência), sem risco de linha.
      Risco 100% = não acontece (conta 0); 0% = acontece (conta inteiro). */
   var engResumoOp = d => {
     if (!d || d.__tpl) return null;
@@ -586,11 +601,9 @@
     var cgC = 0,
       cg = 0,
       semCogs = 0;
-    (d.chems || []).concat(d.casingNeeds || []).forEach(m => {
-      if (!m || !(m.sap || m.name)) return;
-      var q = engNum(m.qty) || 0;
-      if (!q) return;
-      if (m.cont) nCont++;
+    // e32: química/casing em contingência = cenário alternativo, sem risco: entra o maior cenário de cada produto
+    engMatCen(d.chems).concat(engMatCen(d.casingNeeds)).forEach(m => {
+      var q = m.qty;
       var c = engCogsDe(idx, m);
       var cu = c ? engNum(c.usd) : null;
       if (cu == null) {
@@ -598,7 +611,7 @@
         return;
       }
       cgC += q * cu;
-      cg += q * cu * (1 - engRiscoItem(m) / 100);
+      cg += q * cu;
     });
     rec *= fOp;
     cg *= fOp;

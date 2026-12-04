@@ -52,12 +52,13 @@ const perto = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 0.011 : tol);
   P = await ler('Itens PPU');
   conf(P.rows[0].val[1] === f2(uP[0] * 3) && P.tot.endsWith(f2(uP[0] * 3 + uP[1] * ref.ppu[1].qty)), 'mudar a quantidade atualiza o total da linha e a soma na hora', P);
   const Q = await ler('Químicas');
-  conf(Q.cab.join('|') === 'SAP|Descrição|Unid.|Qtd. prevista|COGS unit. US$|COGS total US$|Contingência · risco|', 'Químicas: colunas "COGS unit. US$" e "COGS total US$"', Q.cab);
+  conf(Q.cab.join('|') === 'SAP|Descrição|Unid.|Qtd. prevista|COGS unit. US$|COGS total US$|Contingência|', 'Químicas: colunas "COGS unit. US$" e "COGS total US$" (e32: "Contingência" sem o risco)', Q.cab);
   conf(Q.rows.length === ref.chem.length && Q.rows.every((r, i) => r.val[0] === f2(ref.chem[i].usd) && r.val[1] === f2(ref.chem[i].usd * ref.chem[i].qty)), 'COGS unitário do Banco de Dados (US$) e total = quantidade × COGS', [Q.rows, ref.chem]);
   const somaQ = ref.chem.reduce((a, m) => a + m.usd * m.qty, 0);
-  conf(Q.tot === 'COGS das químicas (valor cheio) US$ ' + f2(somaQ), 'soma do COGS das químicas: US$ ' + f2(somaQ), Q.tot);
+  conf(Q.tot === 'COGS das químicas (maior cenário) US$ ' + f2(somaQ), // e32: sem linha em contingência, o maior cenário = a soma
+     'soma do COGS das químicas: US$ ' + f2(somaQ), Q.tot);
   const C = await ler('Casing equipment');
-  conf(C.cab.includes('COGS unit. US$') && C.rows.length === ref.cas.length && C.rows.every((r, i) => r.val[0] === f2(ref.cas[i].usd) && r.val[1] === f2(ref.cas[i].usd * ref.cas[i].qty)) && C.tot === 'COGS do casing (valor cheio) US$ ' + f2(ref.cas.reduce((a, m) => a + m.usd * m.qty, 0)), 'Casing: COGS unitário e total (US$) e a soma', C);
+  conf(C.cab.includes('COGS unit. US$') && C.rows.length === ref.cas.length && C.rows.every((r, i) => r.val[0] === f2(ref.cas[i].usd) && r.val[1] === f2(ref.cas[i].usd * ref.cas[i].qty)) && C.tot === 'COGS do casing (maior cenário) US$ ' + f2(ref.cas.reduce((a, m) => a + m.usd * m.qty, 0)), 'Casing: COGS unitário e total (US$) e a soma', C);
   const Pe = await sec('Pessoal').evaluate(el => ({val: el.querySelectorAll('.rp-val').length, tot: el.querySelectorAll('.rp-tot').length}));
   conf(Pe.val === 0 && Pe.tot === 0, 'Pessoal continua sem valores (só a quantidade)');
   // largura de celular: os valores saem da linha, mas a soma continua

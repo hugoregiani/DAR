@@ -77,7 +77,8 @@ const RIG = 'hg_rig_11_norbeviii';
   const lX = oB.previsto.ppu.find(l => l.ref === '10.1.1'), lY = oB.previsto.ppu.find(l => l.ref === '10.1.2');
   conf(lX.risco === 60 && !lY.risco && perto(lY.valorUsd, 200) && lY.cambio === 5.3, 'linha em contingência com chance 40% = risco 60%; item em R$ 2 × R$ 530 ÷ 5,30 (câmbio de dez) = US$ 200', {lX, lY});
   conf(perto(oB.previsto.receita.usd, 600), 'previsto da operação: 1.000 × (1 − 60%) + 200 = US$ 600', oB.previsto.receita);
-  conf(perto(oB.previsto.cogs.usd, 10 * sap.cogs * 0.5) && oB.previsto.quimicas[0].risco === 50, 'COGS da química em contingência (risco 50%): 10 × US$ 4 × 0,5 = US$ 20', oB.previsto.cogs);
+  // e32: química/casing em contingência não têm risco de linha (cenário alternativo, sem backup; vale o maior cenário)
+  conf(perto(oB.previsto.cogs.usd, 10 * sap.cogs) && !oB.previsto.quimicas[0].risco && oB.previsto.quimicas[0].qtdContingencia === 10, 'COGS da química só em contingência (e32: sem risco de linha): 10 × US$ 4 = US$ 40', [oB.previsto.cogs, oB.previsto.quimicas[0]]);
   conf(perto(oC.receita.usd, 106) && oC.realizado.ppu[0].cambio === 5, 'concluída em out/2026: R$ 530 ÷ 5,00 (câmbio de out) = US$ 106', oC.receita);
   conf(P.cambio.length === 2 && P.cambio[1].valor === 5.3, 'arquivo do gerencial leva a tabela do câmbio', P.cambio);
 
@@ -173,9 +174,9 @@ const RIG = 'hg_rig_11_norbeviii';
   await page.waitForSelector('.ei-exp-modal');
   const [dq] = await Promise.all([page.waitForEvent('download'), page.click('.ei-exp-quim .ei-exp-btn')]);
   const xq = await page.evaluate(b => { const w = XLSX.read(b, {type: 'base64'}); return XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]], {header: 1}); }, fs.readFileSync(await dq.path()).toString('base64'));
-  const cab = xq[0], iC = cab.indexOf('Contingência (linha)'), iR = cab.indexOf('Risco da linha (%)'), iS = cab.indexOf('SAP'), iQ = cab.indexOf('Qtd. prevista'), iRo = cab.indexOf('Risco (%)'), iCo = cab.indexOf('Contingência');
+  const cab = xq[0], iC = cab.indexOf('Qtd. firme'), iR = cab.indexOf('Qtd. contingência'), iS = cab.indexOf('SAP'), iQ = cab.indexOf('Qtd. prevista'), iRo = cab.indexOf('Risco (%)'), iCo = cab.indexOf('Contingência');
   const lq = xq.find(r => String(r[iS]) === String(sap.sap));
-  conf(iC > 0 && iR > 0 && lq && lq[iC] === 'Sim' && lq[iR] === 50 && lq[iQ] === 10, 'químicos: colunas “Contingência (linha)” e “Risco da linha (%)” (Sim · 50) e a quantidade planejada (10)', lq);
+  conf(iC > 0 && iR > 0 && !cab.includes('Risco da linha (%)') && lq && lq[iC] === 0 && lq[iR] === 10 && lq[iQ] === 10, 'químicos (e32): colunas “Qtd. firme” (0) e “Qtd. contingência” (10) e a quantidade planejada (10)', lq);
   const lA = xq.find(r => r[cab.indexOf('ID da operação')] === 'e10A');
   conf(lA && lA[iCo] === 'Sim' && lA[iRo] === 100, 'operação: Contingência = Sim e Risco (%) = 100', lA && [lA[iCo], lA[iRo]]);
   const [dp] = await Promise.all([page.waitForEvent('download'), page.click('.ei-exp-pes .ei-exp-btn')]);
@@ -207,7 +208,7 @@ const RIG = 'hg_rig_11_norbeviii';
   const tabQ = (m.html.split('Químicas (1)')[1] || '').split('</table>')[0];
   conf(/Saldo na sonda/.test(tabQ) && />7</.test(tabQ), 'e-mail: tabela de químicas com a coluna “Saldo na sonda” (7, da contagem de 01/11/2026)', tabQ.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
   conf(/Inventário das sondas, contagem de 01\/11\/2026/.test(m.html) && /saldo na sonda 7/.test(m.texto), 'e-mail diz de onde vem o saldo (contagem de 01/11/2026) e o texto simples também traz', m.texto.split('\n').find(l => /saldo na sonda/.test(l)));
-  conf(/Contingência · risco 50%/.test(m.html) && /Contingência · risco 20%/.test(m.html), 'linhas em contingência no e-mail com o risco de não acontecer (químico 50%, item PPU 20%)');
+  conf(!/Contingência · risco 50%/.test(m.html) && /Contingência · risco 20%/.test(m.html) && /Contingência \(sem backup\)/.test(tabQ), 'e-mail: item PPU em contingência com o risco (20%); a química em contingência na coluna “Contingência (sem backup)” (e32)');
   conf(/Sonda<\/td><td[^>]*>NS-32 - Norbe VIII/.test(m.html), 'identificação: Sonda “NS-32 - Norbe VIII”');
   await foto(page, 'e10_6_email');
 

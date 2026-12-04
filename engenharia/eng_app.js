@@ -80,6 +80,8 @@
         cont: !!q.cont,
         chance: q.cont ? q.chance : null
       };
+      // e32: a contingência da química/casing (outro cenário do produto, sem backup) vai na mesma linha
+      if (Number(q.contQ) > 0) o.contQ = Math.round(Number(q.contQ) * 100) / 100;
       if (comLotes) {
         o.lotes = l;
         o.lote = l.map(x => x.lote).filter(Boolean).join(', ');
@@ -170,8 +172,12 @@
     /* e10: as químicas sempre com a coluna "Saldo na sonda" (última contagem do Inventário das sondas, ou o DAR);
        o casing só quando houver saldo */
     var temBordo = (l, comLotes) => comLotes || (l || []).some(q => q.aBordo != null);
+    // e32: coluna "Contingência" (o outro cenário do produto, sem backup) só quando alguma linha tem
+    var temCen = l => (l || []).some(q => Number(q.contQ) > 0);
     var linhasMat = (l, comLotes) => (l || []).map(q => {
-      var r = [q.sap || '—', q.produto || '—', q.uom || '', hoNum(q.previsto), hoNum(q.backup) + '%', hoNum(q.necessidade)];
+      var r = [q.sap || '—', q.produto || '—', q.uom || '', hoNum(q.previsto)];
+      if (temCen(l)) r.push(Number(q.contQ) > 0 ? hoNum(q.contQ) : '—');
+      r.push(hoNum(q.backup) + '%', hoNum(q.necessidade));
       if (temBordo(l, comLotes)) r.push(hoNum(q.aBordo));
       r.push(hoNum(q.solicitado));
       r.push(q.embalagem ? q.embalagem.tipo + ' ' + fmtNum(q.embalagem.cap) + ' ' + (q.embalagem.uom || '') + (q.embalagem.n ? ' · ' + fmtNum(q.embalagem.n) + ' emb.' : '') : '—');
@@ -180,7 +186,9 @@
       return r;
     });
     var headMat = (l, comLotes) => {
-      var h = ['SAP', 'Produto', 'Unid.', 'Previsto', 'Backup', 'Necessidade'];
+      var h = ['SAP', 'Produto', 'Unid.', 'Previsto'];
+      if (temCen(l)) h.push('Contingência (sem backup)');
+      h.push('Backup', 'Necessidade');
       if (temBordo(l, comLotes)) h.push('Saldo na sonda');
       h.push('Solicitado', 'Embalagem');
       if (comLotes) h.push('Lotes');
@@ -220,9 +228,11 @@
     }
     sec('Químicas (' + quim.length + ')');
     add(quim.length ? mailTable(headMat(quim, true), linhasMat(quim, true)) : mailP('<span style="color:#8E979D">Nenhuma química prevista.</span>'));
-    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste. Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
+    var notaCen = l => temCen(l) ? ' Contingência: o outro cenário do produto na operação, sem backup; a necessidade atende o maior cenário (o firme com backup ou a contingência).' : ''; // e32
+    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste.' + hEsc(notaCen(quim)) + ' Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
     sec('Casing equipment (' + cas.length + ')');
     add(cas.length ? mailTable(headMat(cas, false), linhasMat(cas, false)) : mailP('<span style="color:#8E979D">Nenhum item de casing previsto.</span>'));
+    if (temCen(cas)) add(mailP('<span style="font-size:11.5px;color:#6B7280">' + hEsc(notaCen(cas).trim()) + '</span>'));
     sec('Equipamentos (' + eqp.length + ')');
     var eqBordo = eqp.some(e => e.aBordo != null);
     add(eqp.length ? mailTable(['Tipo', 'Previsto'].concat(eqBordo ? ['A bordo'] : []).concat(['Solicitado', 'Observação']), eqp.map(e => [e.label || '—', hoNum(e.previsto)].concat(eqBordo ? [hoNum(e.aBordo)] : []).concat([hoNum(e.solicitado), hoContTxt(e.cont, e.chance) || '—']))) : mailP('<span style="color:#8E979D">Nenhum equipamento previsto.</span>'));
@@ -256,7 +266,7 @@
     var n2 = 1;
     var tt = t => ++n2 + '. ' + t.toUpperCase();
     if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'SO ' + soOp(o), wbsOp(o) ? 'WBS ' + wbsOp(o) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
-    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), 'previsto ' + hoNum(q.previsto), 'backup ' + hoNum(q.backup) + '%', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
+    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), 'previsto ' + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', 'backup ' + hoNum(q.backup) + '%', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
     tl(tt('Químicas'), quim.map(q => txtMat(q, true)));
     tl(tt('Casing equipment'), cas.map(q => txtMat(q, false)));
     tl(tt('Equipamentos'), eqp.map(e => [e.label, 'solicitado ' + hoNum(e.solicitado), 'previsto ' + hoNum(e.previsto), hoContTxt(e.cont, e.chance)].filter(Boolean).join(' · ')));

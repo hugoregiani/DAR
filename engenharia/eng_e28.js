@@ -239,8 +239,9 @@
       var cc = engCogsDe(idx, n);
       return cc ? engNum(cc.usd) : null;
     };
-    var quim = junta(pj.chems, c.quim, engKeyMat, mat, cogsU);
-    var cas = junta(pj.casingNeeds, c.cas, engKeyMat, mat, cogsU);
+    // e32: o previsto de química/casing é o maior cenário de cada produto (firme ou contingência)
+    var quim = junta(engMatCen(pj.chems), c.quim, engKeyMat, mat, cogsU);
+    var cas = junta(engMatCen(pj.casingNeeds), c.cas, engKeyMat, mat, cogsU);
     var dur = Number(pj.durationDays) || 1;
     var pesPrev = (pj.peopleNeeds || []).map(n => ({
       funcao: n.funcao,

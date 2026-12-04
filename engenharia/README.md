@@ -98,6 +98,41 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e32 (04/12/2026) — química e casing em contingência sem risco (o maior cenário); operação em contingência sem contingência nas linhas
+
+Pedido do Hugo: "os produtos assinalados como contingência não devem ter um percentual de risco individual, devem ser
+contabilizados para o consumo sem back up, porém deve ser levado em consideração toda a operação". Exemplo dele: D-Air
+50 gal firme + 80 gal em contingência = um dos dois cenários; firme 50 + 50 (BU) = 100; contingência 80 + 0 = 80;
+necessário = 100. Itens PPU continuam com o risco de cada linha. Operação inteira em contingência: sem contingência
+nas linhas (para não contar duas vezes). Código novo em `eng_e32.js`; blocos de patch em `patch_e32.py`.
+
+- **Regra** (por operação e produto; firme = Σ linhas sem contingência, cont = Σ linhas em contingência):
+  - **consumo previsto / COGS** (Indicadores, janela da operação, planilhas, inventário previsto) = `max(firme, cont)`,
+    sem backup e sem risco de linha (escolha do Hugo: "o maior cenário"); `engMatCen(lista)` devolve uma linha por
+    produto com `qty` = o maior cenário, `qFirme`, `qCont` (usado em `eng_contratos.js`, `eng_e17.js`, `eng_e28.js`,
+    `eng_inventario.js`);
+  - **necessidade do handover** = Σ por operação de `max(firme × (1 + backup), cont)` (`engNecCen`); o "Copiar previsto
+    → solicitado" usa Σ `max(firme, cont)` (`engConsCen`).
+- **Janela da operação** (`ResPicker`, props `contCen` e `contBloq`): em Químicas e Casing a coluna é só "Contingência"
+  (sem o %), a linha marcada mostra "sem backup", o total é "COGS … (maior cenário)" e o resumo dos repetidos diz
+  "firme X · contingência Y (sem backup) → consumo previsto max". Itens PPU, Pessoal e Equipamentos continuam com o %.
+- **Operação em contingência:** as caixinhas de contingência das 5 listas ficam bloqueadas (com o motivo no título);
+  marcar "Operação em contingência" desmarca as linhas e avisa (`engMarcarOpCont`); uma operação de antes com linhas
+  marcadas mostra o aviso `.eng-cont-bloq` ("Desmarcar agora") e salvar limpa (`engContLimpo`). O risco da operação
+  inteira não mudou.
+- **Handover** (`hoCalc`): a linha em contingência da química/casing entra na mesma linha do produto (`contQ`,
+  `porOp[id] = {f, c}`), com o selo "contingência X (sem backup)" (`engCenTag`); na prévia da sonda, a célula da
+  operação mostra "50 · cont. 80" e o Excel ganhou "Contingência (sem backup)"; o e-mail tem a coluna "Contingência (sem
+  backup)" quando houver e uma nota do maior cenário; o registro grava `contQ`.
+- **Concluir:** a contingência da química/casing aparece como "cenário" (sem %); a usada fica **no lugar** das linhas
+  firmes do mesmo produto (registro "contingência no lugar do firme").
+- **Planilhas** "Consumo de produtos químicos" e "Casing equipment": uma linha por produto e operação, "Qtd. prevista" =
+  o maior cenário e as colunas **"Qtd. firme"** e **"Qtd. contingência"** no lugar de "Contingência (linha)" e "Risco da
+  linha (%)" (a planilha de Pessoal não mudou). O Painel de Compras atual (01/12) não lê essas planilhas (lê o "Projeto
+  Forecast" .xlsm); a versão antiga que lia (12/11) continua funcionando, porque a "Qtd. prevista" já é o maior cenário.
+- **Pílula "Risco":** só por risco da operação ou de linhas de itens PPU, pessoal e equipamentos.
+- Teste: `tests/e2e_e32.js`.
+
 ### e31 (04/12/2026) — SO, WBS e VIDA de cada operação no handover
 
 Correção pedida pelo Hugo ("as informações de SO, WBS e VIDA são individuais por operação"). Na e30 a SO e a WBS eram uma

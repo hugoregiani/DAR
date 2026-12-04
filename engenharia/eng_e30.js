@@ -55,17 +55,25 @@
     title: "Handover para o campo: escolha a sonda, marque as opera\xE7\xF5es (uma ou v\xE1rias), confira o embarque e gere o e-mail (.eml)",
     onClick: () => engHoAbrirSel(null, planF && Array.isArray(planF.rig) && planF.rig.length === 1 ? planF.rig[0] : '')
   }, "✉ Handover");
-  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome; ":cont")
+  // quantidade de cada produto numa operação, com a mesma chave das linhas do handover (hoCalc: SAP ou nome; ":cont" =
+  // operação em contingência). e32: {f: firme, c: contingência da linha} (a contingência da química/casing é o outro
+  // cenário do produto, na mesma linha)
   var engHoQtdOp = (j, campo, pref) => {
     var o = {};
     (j[campo] || []).forEach(n => {
       var k0 = n && (n.sap || n.name) ? pref + (n.sap || normNome(n.name)) : '';
       if (!k0) return;
-      var k = k0 + (n.cont || j.contingencia ? ':cont' : '');
-      o[k] = (o[k] || 0) + (parseFloat(n.qty) || 0);
+      var k = k0 + (j.contingencia ? ':cont' : '');
+      var x = o[k] || (o[k] = {
+        f: 0,
+        c: 0
+      });
+      if (n.cont) x.c += parseFloat(n.qty) || 0;else x.f += parseFloat(n.qty) || 0;
     });
     return o;
   };
+  // célula da prévia: "50" / "50 · cont. 80" / "cont. 80"
+  var engHoQtdTxt = v => !v || !v.f && !v.c ? '' : [v.f ? fmtNum(v.f) : '', v.c ? 'cont. ' + fmtNum(v.c) : ''].filter(Boolean).join(' · ');
   var engHoOpRot = j => (j.date ? fmtD(j.date) : 'sem data') + ' · ' + engNomeOp(j) + (engTitOp(j) && j.well ? ' (' + j.well + ')' : '') + ' · ' + (tipoTxt(j) || j.tipoOp || '') + (j.casing ? ' ' + j.casing : '');
   /* e31 (correção pedida pelo Hugo, 04/12/2026): "as informações de SO, WBS e VIDA são individuais por operação".
      Como já era a VIDA (hd.vida = da operação principal, hd.pjId; hd.vidas = das outras), a SO fica em hd.so/hd.sos e a
@@ -170,9 +178,11 @@
     };
     var excelPrevia = () => {
       if (!c) return;
-      var cab = ['SAP', 'Produto', 'Unidade', ...qOps.map(o => engHoOpRot(o.j)), 'Consumo total', 'Backup %', 'Necessidade c/ backup', 'A bordo', 'A embarcar'];
-      var lin = (l, k) => l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...qOps.map(o => o[k][q.key] || ''), q.previsto, q.backup, q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0]);
-      var larg = [12, 40, 9, ...qOps.map(() => 22), 13, 10, 18, 11, 12];
+      var cab = ['SAP', 'Produto', 'Unidade', ...qOps.map(o => engHoOpRot(o.j)), 'Consumo total (firme)', 'Contingência (sem backup)', 'Backup %', 'Necessidade c/ backup', 'A bordo', 'A embarcar'];
+      // e32: a célula da operação é o firme (número) ou o texto "50 · cont. 80" quando há contingência
+      var celX = v => !v ? '' : v.c ? engHoQtdTxt(v) : v.f || '';
+      var lin = (l, k) => l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...qOps.map(o => celX(o[k][q.key])), q.previsto, Number(q.contQ) || '', q.backup, q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0]);
+      var larg = [12, 40, 9, ...qOps.map(() => 22), 13, 14, 10, 18, 11, 12];
       engBaixarXlsx('Previa handover ' + (engRigCod(rig) || 'sonda') + ' ' + todayStr(), [['Químicas', [cab, ...lin(c.quim, 'q')], larg], ['Casing', [cab, ...lin(c.cas, 'c')], larg], ['Operações', [['Sonda', 'Data', 'Poço', 'Título', 'Operação', 'Contrato', 'Contingência'], ...selOps.map(j => [rigFmt(rig), j.date ? fmtD(j.date) : '', j.well || '', engTitOp(j), tipoTxt(j) || j.tipoOp || '', (ctDoJob(j) || {}).name || j.contratoLabel || '', j.contingencia ? 'Sim' : 'Não'])], [24, 12, 18, 30, 26, 30, 13]]]);
     };
     var tabela = (tit, linhas, k, cls) => engH("div", {
@@ -211,9 +221,9 @@
       }, "conting\xEAncia")), engH("td", null, q.uom || ''), qOps.map(o => engH("td", {
         key: o.j.id,
         className: "ec-num"
-      }, o[k][q.key] ? fmtNum(o[k][q.key]) : '–')), engH("td", {
+      }, engHoQtdTxt(o[k][q.key]) || '–')), engH("td", {
         className: "ec-num"
-      }, fmtNum(q.previsto)), engH("td", {
+      }, fmtNum(q.previsto), engCenTag(q)), engH("td", {
         className: "ec-num"
       }, fmtNum(q.backup) + '%'), engH("td", {
         className: "ec-num"
@@ -343,7 +353,7 @@
       className: "eng-hosel-vazio"
     }, "Marque as opera\xE7\xF5es acima para ver o embarque.") : engH(React.Fragment, null, engH("div", {
       className: "eng-help eng-hosel-res"
-    }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing), 0% nas linhas em contingência — ajuste no passo dos itens. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : ''), tabela('Químicas', c.quim, 'q', 'eng-hosel-quim'), tabela('Casing equipment', c.cas, 'c', 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
+    }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing) no firme; a contingência da química/casing é o outro cenário, sem backup, e vale o maior (firme + backup ou a contingência) — ajuste no passo dos itens. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : ''), tabela('Químicas', c.quim, 'q', 'eng-hosel-quim'), tabela('Casing equipment', c.cas, 'c', 'eng-hosel-cas'))), rig && engH(React.Fragment, null, engH("div", {
       className: "hm-sec ec-sec"
     }, 'Handovers enviados desta sonda (' + envs.length + ')'), envs.length ? engH("div", {
       className: "tbl-scroll"

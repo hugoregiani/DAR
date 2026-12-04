@@ -23,10 +23,12 @@ const corBarra = (p, id) => p.evaluate(i => { const b = document.querySelector('
   await p.waitForSelector('.eng2-card', {timeout: 90000});
   await montar(p);
   await p.waitForSelector('.eng2-card');
-  // operação dm14 (em contingência, risco 50%) com um item PPU e uma química em contingência
+  // operação dm14 com um item PPU e uma química em contingência. e32: a operação inteira em contingência não pode ter
+  // contingência nas linhas (salvar limpa) — por isso a dm14 (em contingência, risco 50%, na demonstração) passa a firme
   await p.evaluate(() => {
     const d = loadDB();
     const j = d.plannedJobs.find(x => x.id === 'dm14');
+    j.contingencia = false; j.riscoRec = 0; j.risco = null;
     j.ppuNeeds = (j.ppuNeeds || []).map((n, i) => i === 0 ? {...n, cont: true, chance: 40} : n);
     j.chems = (j.chems || []).map((n, i) => i === 0 ? {...n, cont: true, chance: 50} : n);
     saveDB(d);
@@ -122,7 +124,7 @@ const corBarra = (p, id) => p.evaluate(i => { const b = document.querySelector('
   await p.click('.eng-modal .eng-concluir');
   await p.waitForSelector('.ec-conc-modal');
   const t1 = await p.innerText('.ec-conc-modal');
-  conf(await p.locator('.ec-conc-tab tbody tr').count() === 2 && /em contingência \(risco 50% de não acontecer\)/.test(t1), 'pergunta as 2 contingências (item PPU e química) e avisa que a operação está em contingência (risco 50%)', t1.slice(0, 400));
+  conf(await p.locator('.ec-conc-tab tbody tr').count() === 2 && !/Esta operação está em contingência/.test(t1), 'pergunta as 2 contingências (item PPU e química); a operação não é contingência (e32: não pode ter as duas)', t1.slice(0, 400));
   conf(await p.isDisabled('.ec-conc-ok') && /Falta responder 2/.test(t1), 'não deixa continuar sem responder');
   await p.locator('.ec-conc-tab tbody tr', {hasText: 'Item PPU'}).locator('.ec-conc-sim').click();
   conf(await p.isDisabled('.ec-conc-ok'), 'com 1 de 2 respondida, continua travado');
