@@ -1447,6 +1447,8 @@ import patch_e29  # noqa: E402
 patch_e29.aplicar(rep)
 import patch_e30  # noqa: E402
 patch_e30.aplicar(rep)
+import patch_e31  # noqa: E402
+patch_e31.aplicar(rep)
 
 # e12: filtro e ordem em todas as tabelas (script avulso, fora do React), no fim do <body>
 tf = open(os.path.join(AQUI, 'eng_tabelas.js'), encoding='utf-8').read()

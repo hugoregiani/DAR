@@ -25,8 +25,8 @@
     selRig: rigId || '',
     selMeses: null,
     opIds: (ops || []).map(j => j.id),
-    pjId: ops && ops[0] ? ops[0].id : null,
-    base: ops && ops[0] || null,
+    pjId: null, // e31: a operação principal só é definida no "Continuar" (os campos de cada uma vêm dela mesma)
+    base: null,
     so: '',
     wbs: '',
     vida: '',
@@ -67,6 +67,49 @@
     return o;
   };
   var engHoOpRot = j => (j.date ? fmtD(j.date) : 'sem data') + ' · ' + engNomeOp(j) + (engTitOp(j) && j.well ? ' (' + j.well + ')' : '') + ' · ' + (tipoTxt(j) || j.tipoOp || '') + (j.casing ? ' ' + j.casing : '');
+  /* e31 (correção pedida pelo Hugo, 04/12/2026): "as informações de SO, WBS e VIDA são individuais por operação".
+     Como já era a VIDA (hd.vida = da operação principal, hd.pjId; hd.vidas = das outras), a SO fica em hd.so/hd.sos e a
+     WBS em hd.wbs/hd.wbss. Sem valor no rascunho, vale o que a própria operação já tem. */
+  var hoSoDe = (hd, j) => j.id === hd.pjId ? hd.so || '' : (hd.sos || {})[j.id] != null ? hd.sos[j.id] : soLimpa(j.salesOrder || '');
+  var hoWbsDe = (hd, j) => j.id === hd.pjId ? hd.wbs || '' : (hd.wbss || {})[j.id] != null ? hd.wbss[j.id] : String(j.wbs || '').trim();
+  // os três campos das operações marcadas, com p0 como principal, sem perder o que já foi digitado (ao voltar e mudar a seleção)
+  var engHoCampos = (x, ops, p0) => {
+    var mapa = (k, ks, daOp) => {
+      var m = {
+        ...(x[ks] || {})
+      };
+      if (x.pjId) m[x.pjId] = x[k] || '';
+      var v = j => m[j.id] != null ? m[j.id] : daOp(j);
+      return {
+        [k]: v(p0),
+        [ks]: Object.fromEntries(ops.filter(j => j.id !== p0.id).map(j => [j.id, v(j)]))
+      };
+    };
+    return {
+      ...mapa('so', 'sos', j => soLimpa(j.salesOrder || '')),
+      ...mapa('wbs', 'wbss', j => String(j.wbs || '').trim()),
+      ...mapa('vida', 'vidas', j => vidaLimpa(j.vida || ''))
+    };
+  };
+  // revisão de um handover enviado: a SO e a WBS da operação (antes da e31 o handover tinha uma SO só)
+  var engHoSoIni = (ex, pj) => {
+    var o = (ex && ex.operacoes || []).find(x => x.id === pj.id) || {};
+    var v = soLimpa(pj.salesOrder || o.salesOrder || '');
+    return v || (soValida(soLimpa(ex && ex.salesOrder || '')) ? soLimpa(ex.salesOrder) : '');
+  };
+  var engHoWbsIni = (ex, pj) => {
+    var o = (ex && ex.operacoes || []).find(x => x.id === pj.id) || {};
+    return String(pj.wbs || (o.wbs != null ? o.wbs : ex && ex.wbs) || '').trim();
+  };
+  // SO e WBS de cada operação na lista dos itens do handover
+  var engHoSoWbsTag = (hd, j) => {
+    var so = String(hoSoDe(hd, j) || '').trim(),
+      wbs = String(hoWbsDe(hd, j) || '').trim();
+    return engH("span", {
+      className: 'ho-sowbs' + (soValida(so) ? '' : ' err'),
+      title: soValida(so) ? 'Sales Order e WBS desta operação ("alterar", abaixo)' : 'Falta a Sales Order (9 números) desta operação: use "alterar", abaixo'
+    }, 'SO ', engH("b", null, so || '—'), wbs ? engH(React.Fragment, null, ' · WBS ', engH("b", null, wbs)) : null);
+  };
   var renderEngHoSel = hd => {
     var set = patch => setHoDraft(x => ({
       ...x,
@@ -115,26 +158,15 @@
     var continuar = () => {
       if (!selOps.length || cts.length > 1) return;
       var p0 = selOps[0];
-      var achar = f => selOps.map(f).find(v => v) || '';
-      setHoDraft(x => {
-        var vidas = {
-          ...(x.vidas || {})
-        };
-        if (x.pjId) vidas[x.pjId] = x.vida || '';
-        var vd = j => vidas[j.id] != null && vidas[j.id] !== '' ? vidas[j.id] : vidaLimpa(j.vida || '');
-        return {
-          ...x,
-          step: 'id',
-          origem: 'sel',
-          pjId: p0.id,
-          base: p0,
-          opIds: selOps.map(j => j.id),
-          so: x.so || soLimpa(achar(j => soLimpa(j.salesOrder || ''))),
-          wbs: x.wbs || achar(j => String(j.wbs || '').trim()),
-          vida: vd(p0),
-          vidas: Object.fromEntries(selOps.slice(1).map(j => [j.id, vd(j)]))
-        };
-      });
+      setHoDraft(x => ({
+        ...x,
+        ...engHoCampos(x, selOps, p0),
+        step: 'id',
+        origem: 'sel',
+        pjId: p0.id,
+        base: p0,
+        opIds: selOps.map(j => j.id)
+      }));
     };
     var excelPrevia = () => {
       if (!c) return;
@@ -358,25 +390,29 @@
     }, "Continuar → SO, WBS e VIDA"))));
   };
 
-  /* ---- passo "SO, WBS e VIDA" (antes de tudo, como sempre): com várias operações, o Nº VIDA de cada uma ---- */
+  /* ---- passo "SO, WBS e VIDA" (antes de tudo, como sempre). e31: uma linha por operação, cada uma com a sua Sales Order
+     (obrigatória, 9 números), a sua WBS (opcional) e o seu Nº VIDA (quando a operação exige) ---- */
   var renderEngHoId = hd => {
     var c = hoCalc(hd);
     var ops = c.ops;
     var fechar = () => setHoDraft(null);
-    var so = String(hd.so || '').trim();
-    var soOk = !so || soValida(so);
+    var soDe = j => String(hoSoDe(hd, j) || '').trim();
+    var semSo = ops.filter(j => !soValida(soDe(j)));
     var falta = ops.filter(j => vidaExigido(j.tipoOp) && !vidaValida(hoVidaDe(hd, j)));
-    var pronto = soValida(so) && !falta.length && ops.length > 0;
-    var setVida = (j, nv) => setHoDraft(x => j.id === x.pjId ? {
+    var pronto = !semSo.length && !falta.length && ops.length > 0;
+    var setCampo = (k, ks) => (j, nv) => setHoDraft(x => j.id === x.pjId ? {
       ...x,
-      vida: nv
+      [k]: nv
     } : {
       ...x,
-      vidas: {
-        ...(x.vidas || {}),
+      [ks]: {
+        ...(x[ks] || {}),
         [j.id]: nv
       }
     });
+    var setSo = setCampo('so', 'sos'),
+      setWbs = setCampo('wbs', 'wbss'),
+      setVida = setCampo('vida', 'vidas');
     return engH("div", {
       className: "overlay",
       style: {
@@ -386,8 +422,8 @@
     }, engH("div", {
       className: "modal eng-hoid",
       style: {
-        width: 580,
-        maxWidth: '95vw'
+        width: 860,
+        maxWidth: '96vw'
       },
       onClick: e => e.stopPropagation()
     }, engH("div", {
@@ -405,68 +441,45 @@
       style: {
         marginTop: 0
       }
-    }, 'Informe a Sales Order (9 números) — sem SO o handover não avança. A WBS é opcional. O Nº VIDA é pedido para cada operação (só bombeio e acidificação dispensam).'), engH("div", {
-      className: "g2"
-    }, engH("div", {
-      className: "fld"
-    }, engH("label", {
-      className: "lbl"
-    }, "Sales Order *"), engH("input", {
-      className: 'ipt eng-hoid-so' + (so && !soOk ? ' ipt-err' : ''),
-      autoFocus: true,
-      inputMode: "numeric",
-      value: hd.so || '',
-      placeholder: "9 d\xEDgitos — ex.: 460067500",
-      onChange: e => {
-        var v = soLimpa(e.target.value);
-        setHoDraft(x => ({
-          ...x,
-          so: v
-        }));
-      }
-    }), so && !soOk && engH("div", {
-      className: "fld-err"
-    }, 'A SO tem exatamente 9 números (' + so.length + '/9).')), engH("div", {
-      className: "fld"
-    }, engH("label", {
-      className: "lbl"
-    }, "WBS"), engH("input", {
-      className: "ipt eng-hoid-wbs",
-      value: hd.wbs || '',
-      placeholder: "n\xBA do elemento WBS",
-      onChange: e => {
-        var v = e.target.value;
-        setHoDraft(x => ({
-          ...x,
-          wbs: v
-        }));
-      }
-    }))), engH("div", {
-      className: "fld"
-    }, engH("label", {
-      className: "lbl"
-    }, ops.length > 1 ? 'Nº VIDA de cada operação *' : 'Nº VIDA *'), engH("div", {
-      className: "eng-hoid-ops"
-    }, ops.map(j => {
-      var v = hoVidaDe(hd, j);
-      return engH("div", {
+    }, 'A Sales Order, a WBS e o Nº VIDA são de cada operação. A SO (9 números) é obrigatória em todas — sem ela o handover não avança; a WBS é opcional; o Nº VIDA é pedido nas operações que exigem (bombeio e acidificação dispensam). Vêm preenchidos com o que cada operação já tem.'), engH("div", {
+      className: "tbl-scroll"
+    }, engH("table", {
+      className: "db-table eng-hoid-tab",
+      "data-tf": "0" // formulário: sem o filtro/ordem das tabelas (e12)
+    }, engH("thead", null, engH("tr", null, engH("th", null, "Opera\xE7\xE3o"), engH("th", null, "Sales Order *"), engH("th", null, "WBS"), engH("th", null, "N\xBA VIDA *"))), engH("tbody", null, ops.map((j, k) => {
+      var so = soDe(j),
+        v = hoVidaDe(hd, j);
+      return engH("tr", {
         key: j.id,
         className: "eng-hoid-op"
-      }, engH("span", {
+      }, engH("td", {
         className: "eng-hoid-opt"
-      }, engHoOpRot(j)), vidaExigido(j.tipoOp) ? engH(VidaInput, {
+      }, engHoOpRot(j)), engH("td", null, engH("input", {
+        className: 'ipt eng-hoid-so' + (!soValida(so) ? ' ipt-err' : ''),
+        autoFocus: k === 0,
+        inputMode: "numeric",
+        value: hoSoDe(hd, j),
+        placeholder: "9 d\xEDgitos \u2014 ex.: 460067500",
+        title: so && !soValida(so) ? 'A SO tem exatamente 9 números (' + so.length + '/9)' : '',
+        onChange: e => setSo(j, soLimpa(e.target.value))
+      })), engH("td", null, engH("input", {
+        className: "ipt eng-hoid-wbs",
+        value: hoWbsDe(hd, j),
+        placeholder: "n\xBA do elemento WBS",
+        onChange: e => setWbs(j, e.target.value)
+      })), engH("td", null, vidaExigido(j.tipoOp) ? engH(VidaInput, {
         compact: true,
         value: v,
         err: !vidaValida(v),
         onChange: nv => setVida(j, nv)
       }) : engH("span", {
         className: "ho-vida na"
-      }, "sem VIDA"));
-    })), falta.length > 0 && engH("div", {
-      className: "fld-err"
-    }, 'Falta o Nº VIDA (H seguido de 6 números) de: ' + falta.map(j => engNomeOp(j)).join(', ') + '.')), !so && engH("div", {
-      className: "fld-err"
-    }, "Informe a Sales Order para continuar."), engH("div", {
+      }, "sem VIDA")));
+    })))), semSo.length > 0 && engH("div", {
+      className: "fld-err eng-hoid-err-so"
+    }, 'Falta a Sales Order (9 números) de: ' + semSo.map(j => engNomeOp(j) + (soDe(j) ? ' (' + soDe(j).length + '/9)' : '')).join(', ') + '.'), falta.length > 0 && engH("div", {
+      className: "fld-err eng-hoid-err-vida"
+    }, 'Falta o Nº VIDA (H seguido de 6 números) de: ' + falta.map(j => engNomeOp(j)).join(', ') + '.'), engH("div", {
       style: {
         display: 'flex',
         gap: 8,
@@ -480,7 +493,7 @@
         step: 'sel',
         selRig: x.selRig || (c.rig || {}).id || ''
       }))
-    }, "← Voltar \xE0s opera\xE7\xF5es"), engH("span", {
+    }, "\u2190 Voltar \xE0s opera\xE7\xF5es"), engH("span", {
       style: {
         flex: 1
       }
@@ -494,5 +507,5 @@
         ...x,
         step: 'itens'
       }))
-    }, "Continuar →"))));
+    }, "Continuar \u2192"))));
   };

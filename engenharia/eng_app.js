@@ -18,9 +18,7 @@
      dos dados da operação, para o e-mail poder ser gerado de novo igual). Não grava nada. */
   var hoMontarRec = (hd, c) => {
     var agora = new Date().toISOString();
-    var so = soLimpa(hd.so),
-      wbs = String(hd.wbs || '').trim(),
-      vida = vidaLimpa(hd.vida);
+    var vida = vidaLimpa(hd.vida); // e31: a SO e a WBS são de cada operação (operacoes[].salesOrder / .wbs)
     var ex = hd.editId ? (db.handovers || []).find(h => h.id === hd.editId) : null;
     var p0 = c.ops[0] || {};
     var ct = ctDoJob(p0);
@@ -35,6 +33,8 @@
       date: j.date || '',
       dur: Number(j.durationDays) || null,
       vida: j.id === hd.pjId ? vida || '' : vidaLimpa(hoVidaDe(hd, j)),
+      salesOrder: soLimpa(hoSoDe(hd, j)), // e31
+      wbs: String(hoWbsDe(hd, j) || '').trim(), // e31
       vidaReq: vidaExigido(j.tipoOp),
       contingencia: !!j.contingencia,
       risco: j.contingencia ? Number(j.risco) || 0 : null,
@@ -104,8 +104,9 @@
       sonda: rigFmt(rig) || '', // e10: NOME PETROBRAS - NOME DA SONDA
       base: rig.base || '',
       offshore: !!c.offshore,
-      salesOrder: so,
-      wbs,
+      // e31: as SOs (e WBSs) diferentes das operações, juntas; a de cada uma fica em operacoes[]
+      salesOrder: [...new Set(operacoes.map(o => o.salesOrder).filter(Boolean))].join(' / '),
+      wbs: [...new Set(operacoes.map(o => o.wbs).filter(Boolean))].join(' / '),
       buQuim: hoBuDe(hd, 'quim'),
       buCas: hoBuDe(hd, 'cas'),
       buPadrao: null,
@@ -162,7 +163,10 @@
     var KV_V = 'padding:4px 0;font-size:12.5px;color:#2A2F30;font-weight:600;vertical-align:top;border-bottom:1px solid #F0F1F2;';
     var kv = rows => '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:2px 0 14px;font-family:Segoe UI,Arial,sans-serif">' + rows.filter(r => r[1] != null && r[1] !== '').map(r => `<tr><td style="${KV_K}">${hEsc(r[0])}</td><td style="${KV_V}">${hEsc(r[1])}</td></tr>`).join('') + '</table>';
     var vidaDe = o => o.vida || (o.vidaReq ? '—' : 'N/A');
-    var ident = [['Cliente', rec.clienteName], ['Contrato', [rec.contratoLabel, rec.contratoNumero].filter(Boolean).join(' · ')], ['Sonda', [rec.sonda || '—', rec.offshore ? 'offshore' : 'onshore', rec.base].filter(Boolean).join(' · ')], ['Poço', o0.well || '—'], ['Operação', nomeOp(o0) || '—'], ['Data prevista', o0.date ? fmtD(o0.date) : '—'], ['Duração prevista', o0.dur ? o0.dur + (o0.dur === 1 ? ' dia' : ' dias') : ''], ['Sales Order (SO)', rec.salesOrder || '—'], ['WBS', rec.wbs || ''], ['Nº VIDA', vidaDe(o0)], ['Contingência', hoOpCont(o0)], ['Versão do handover', String(rec.versao || 1)], ['Engenheiro responsável', rec.engenheiro || ''], ['Gerado em', fmtDH(quando)]];
+    // e31: SO e WBS de cada operação (handover de antes da e31: a do handover)
+    var soOp = o => o.salesOrder || rec.salesOrder || '—',
+      wbsOp = o => o.wbs != null ? o.wbs : rec.wbs || '';
+    var ident = [['Cliente', rec.clienteName], ['Contrato', [rec.contratoLabel, rec.contratoNumero].filter(Boolean).join(' · ')], ['Sonda', [rec.sonda || '—', rec.offshore ? 'offshore' : 'onshore', rec.base].filter(Boolean).join(' · ')], ['Poço', o0.well || '—'], ['Operação', nomeOp(o0) || '—'], ['Data prevista', o0.date ? fmtD(o0.date) : '—'], ['Duração prevista', o0.dur ? o0.dur + (o0.dur === 1 ? ' dia' : ' dias') : ''], ['Sales Order (SO)', soOp(o0)], ['WBS', wbsOp(o0)], ['Nº VIDA', vidaDe(o0)], ['Contingência', hoOpCont(o0)], ['Versão do handover', String(rec.versao || 1)], ['Engenheiro responsável', rec.engenheiro || ''], ['Gerado em', fmtDH(quando)]];
     /* e10: as químicas sempre com a coluna "Saldo na sonda" (última contagem do Inventário das sondas, ou o DAR);
        o casing só quando houver saldo */
     var temBordo = (l, comLotes) => comLotes || (l || []).some(q => q.aBordo != null);
@@ -212,7 +216,7 @@
     var sec = t => add(mailH2(++nSec + '. ' + t));
     if (varias) {
       sec('Operações incluídas (' + ops.length + ')');
-      add(mailTable(['Poço', 'Operação', 'Data', 'Duração', 'Nº VIDA', 'Contingência'], ops.map(o => [o.well || '—', nomeOp(o) || '—', o.date ? fmtD(o.date) : '—', o.dur ? o.dur + ' d' : '—', vidaDe(o), hoOpCont(o, true)])));
+      add(mailTable(['Poço', 'Operação', 'Data', 'Duração', 'Sales Order', 'WBS', 'Nº VIDA', 'Contingência'], ops.map(o => [o.well || '—', nomeOp(o) || '—', o.date ? fmtD(o.date) : '—', o.dur ? o.dur + ' d' : '—', soOp(o), wbsOp(o) || '—', vidaDe(o), hoOpCont(o, true)])));
     }
     sec('Químicas (' + quim.length + ')');
     add(quim.length ? mailTable(headMat(quim, true), linhasMat(quim, true)) : mailP('<span style="color:#8E979D">Nenhuma química prevista.</span>'));
@@ -251,7 +255,7 @@
     };
     var n2 = 1;
     var tt = t => ++n2 + '. ' + t.toUpperCase();
-    if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
+    if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'SO ' + soOp(o), wbsOp(o) ? 'WBS ' + wbsOp(o) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
     var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), 'previsto ' + hoNum(q.previsto), 'backup ' + hoNum(q.backup) + '%', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
     tl(tt('Químicas'), quim.map(q => txtMat(q, true)));
     tl(tt('Casing equipment'), cas.map(q => txtMat(q, false)));
@@ -340,8 +344,7 @@
     })]);
     var ex = hd.editId ? (db.handovers || []).find(h => h.id === hd.editId) : null;
     var saiu = ex ? (ex.opIds || []).filter(id => !rec.opIds.includes(id)) : [];
-    var so = rec.salesOrder,
-      wbs = rec.wbs;
+    var so = rec.salesOrder; // e31: as SOs das operações, juntas
     var nQ = rec.quimicos.filter(q => q.solicitado > 0).length,
       nC = rec.casing.filter(q => q.solicitado > 0).length,
       nE = rec.equipamentos.filter(e => e.solicitado > 0).length;
@@ -353,14 +356,13 @@
       var pjs = (d.plannedJobs || []).map(j => {
         if (rec.opIds.includes(j.id)) {
           var o = rec.operacoes.find(x => x.id === j.id) || {};
-          var principal = j.id === hd.pjId;
           return {
             ...j,
             handoverId: rec.id,
             hoEmailEm: agora,
             hoEmailVersao: rec.versao,
-            salesOrder: principal ? so : j.salesOrder || so,
-            wbs: principal ? wbs : j.wbs || wbs,
+            salesOrder: o.salesOrder || j.salesOrder || '', // e31: a SO e a WBS de cada operação
+            wbs: o.wbs != null ? o.wbs : j.wbs || '',
             vida: o.vida || j.vida || ''
           };
         }

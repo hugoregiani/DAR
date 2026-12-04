@@ -98,6 +98,8 @@ import patch_e29  # noqa: E402
 patch_e29.aplicar(rep)
 import patch_e30  # noqa: E402
 patch_e30.aplicar(rep)
+import patch_e31  # noqa: E402
+patch_e31.aplicar(rep)
 
 open(OUT, 'w', encoding='utf-8').write(s)
 print('ok →', OUT, '(%.1f MB)' % (len(s.encode('utf-8')) / 1e6))

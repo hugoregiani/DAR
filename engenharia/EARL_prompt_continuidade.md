@@ -6,7 +6,15 @@
 >
 > **O que entregar (pedido do Hugo, 27/11/2026, desde a V08):** só o arquivo padrão limpo `EARL_Forecast_Vnn.html` e este prompt (`EARL_prompt_continuidade_Vnn.md`). Não mandar um arquivo por contrato nem o PDF do passo a passo, a não ser que ele peça. Os arquivos dos contratos continuam sendo gerados para os testes.
 >
-> **Última atualização:** 04/12/2026 — **entrega _V17: EARL Forecast e30** (o Gerencial continua g28):
+> **Última atualização:** 04/12/2026 — **entrega _V18: EARL Forecast e31** (correção da e30; o Gerencial continua g28):
+> - **Correção pedida pelo Hugo:** "as informações de SO, WBS e VIDA são individuais por operação". Na V17 a SO e a WBS eram uma só para o handover inteiro. Agora o passo **"Enviar Handover"** tem **uma linha por operação** marcada, cada uma com a sua **Sales Order** (obrigatória, 9 números), a sua **WBS** (opcional) e o seu **Nº VIDA** (quando a operação exige). Cada linha vem com o que a própria operação já tem; uma operação não herda a SO da outra.
+> - Nos itens do handover, cada operação mostra "SO … · WBS …" e o botão "alterar SO, WBS e VIDA". O e-mail traz a SO, a WBS e a VIDA de cada operação (tabela "Operações incluídas" e texto simples); o assunto junta as SOs diferentes ("SO 460100104 / 460100555"). Ao gerar o e-mail, cada operação grava a sua SO, WBS e VIDA. A revisão de um handover enviado mostra a de cada operação.
+> - Entrega: `EARL_Forecast_V18.html`, `EARL_Forecast_V18_em_branco.html` e `EARL_prompt_continuidade_V18.md`. Ver "e31" em 4-E.
+> - Montagem: `python3 engenharia/build_incremental.py 703a8dd <saída>` (patch novo `patch_e31.py`).
+> - Testes: todos passando (Engenharia, Gerencial, segurança 45/45, ClamAV 0 vírus). Não rodados (faltam as planilhas do Hugo): contratos reais, BP e o `e2e_e23` com arquivo de contrato.
+> - O resto continua como na V17 (abaixo): pedido em aberto do Painel de Compras (parado, confirmar com o Hugo antes) e as pendências.
+>
+> Antes, em 04/12/2026 — **entrega _V17: EARL Forecast e30** (o Gerencial continua g28):
 > - **Handover pela barra (pedido do Hugo):** o botão de handover saiu da janela da operação e foi para a barra, **"✉ Handover"** ao lado de "⧉ Criar template". Ao abrir, escolhe-se a **sonda** e as operações dela aparecem logo abaixo, com **caixinha** (dá para marcar várias, de um mês ou de vários; filtro por mês), como no Painel de Compras (Previsão de Embarque › Fechar embarque por operação): **prévia do embarque** (químicas e casing, uma coluna por operação, consumo total, backup, necessidade, a bordo, **a embarcar**), "⬇ Excel da prévia" e a tabela **"Handovers enviados desta sonda"** (✎ Revisar / reenviar e ⬇ .eml).
 > - Depois, como antes, **SO, WBS e VIDA** (agora o Nº VIDA de **cada** operação marcada), os itens (backup, solicitado, lotes) e o e-mail: pré-visualização, destinatários, assinatura e o botão **"✓ Fechar embarque e gerar o e-mail (.eml)"**. Os destinatários (Para/Cc) **ficam salvos** e já vêm marcados no próximo handover.
 > - O "Handover →" da Lista abre a mesma janela já com a sonda e a operação marcadas. A janela da operação mostra só o aviso "Handover enviado · versão N" com a dica do botão da barra.
@@ -731,6 +739,23 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
   - Painel de Compras: `engenharia` 37, `invariantes` 64, `pedidos_enviados` 15, `regressao` 6, `reproduzir` ok.
   - Ajustes de expectativa nos testes antigos (mudanças pedidas): sonda "NS-32 - Norbe VIII" nos seletores, no assunto do e-mail e na matriz do Gerencial; coluna "Saldo na sonda" no e-mail; colunas novas nas exportações; versão g16.
 - **Pendências:** os textos novos ainda sem EN/ES; a tabela de câmbio não tem importação por planilha (é digitada); a "Frente" do PA ainda precisa de ajuste (a planilha fatura com outra regra).
+
+### e31 — SO, WBS e VIDA de cada operação no handover — entrega _V18 (04/12/2026)
+
+- **Pedido do Hugo (04/12/2026, depois da V17):** "Precisa fazer uma correção, as informações de SO, WBS e Vida são individuais por operação."
+- **Rascunho** (`eng_e30.js`): `hoSoDe(hd, j)` / `hoWbsDe(hd, j)` (como o `hoVidaDe`: a da operação principal em `hd.so`/`hd.wbs`, as das outras em `hd.sos`/`hd.wbss`; sem valor, a da operação); `engHoCampos(x, ops, p0)` monta so/sos, wbs/wbss, vida/vidas no "Continuar" sem perder o digitado; o `engHoNovo` não define mais a operação principal (`pjId: null`) — ela é a 1ª marcada, no "Continuar".
+- **Passo "Enviar Handover"** (`renderEngHoId`): tabela `.eng-hoid-tab` (`data-tf="0"`), linha `tr.eng-hoid-op` com `.eng-hoid-so`, `.eng-hoid-wbs` e o `VidaInput`; avisos `.eng-hoid-err-so` (com "7/9") e `.eng-hoid-err-vida`; "Continuar →" só com a SO de todas e as VIDAs exigidas.
+- **Patch** (`patch_e31.py`): versão e31; `hoPendencias` pede a SO de cada operação; nos itens, `engHoSoWbsTag(hd, j)` (`.ho-sowbs`) em cada operação e o botão `.eng-ho-alterar` ("alterar SO, WBS e VIDA"); no `abrirHandover` de um handover enviado, `so: engHoSoIni(ex, pj)`, `wbs: engHoWbsIni(ex, pj)`.
+- **eng_app.js:** `hoMontarRec` grava `operacoes[].salesOrder` e `.wbs`; `salesOrder`/`wbs` do handover = as diferentes juntas com " / "; `hoEmailMontar` com `soOp`/`wbsOp` (identificação = 1ª operação; colunas Sales Order e WBS em "Operações incluídas"; texto simples também); `gerarEmailHandover` grava em cada operação `o.salesOrder` e `o.wbs`.
+- **CSS:** `.eng-hoid-tab`, `.ho-sowbs` (tiradas as regras antigas `.eng-hoid-ops/.eng-hoid-op/.eng-hoid-opt`, que deixavam a linha da tabela em `display:flex`).
+- **Versão:** `EARL Forecast e31 (base v115)`; Gerencial continua `g28`.
+- **Testes (04/12/2026):** todos sem falha no fim.
+  - Engenharia: engenharia 63, contratos 85, quimicos 36, espaco 12, inventario 54, painel 23, e10 38, e12 50, e13 18, e15 27, e16 30, e17 42, e18 15, e19 57, e22 37, e23 51 (sem o arquivo de contrato), e25 23, e26 31, e27 29, e28 42, e29 45, **e30 83** (seção 4 reescrita: duas operações com SO e WBS diferentes, assunto "SO 460100104 / 460100555", SO/WBS de cada operação no e-mail, no registro e em cada operação; a revisão mostra a SO de cada uma); `e2e_seguranca` 45 (padrão, Gerencial, em branco e as 2 cópias do e2e_e23).
+  - Gerencial (g28, sem mudança): gerencial 69, matriz 59, registros 64, tabelas 59, compartilhar 27.
+  - Na 1ª rodada falhou 1 verificação do `e2e_engenharia` ("aviso de e-mail gerado": o aviso dura 8 s e, com 4 testes ao mesmo tempo, sumiu antes da conferência); sozinho, 63 ok.
+  - **Não rodados** (faltam as planilhas do Hugo): `e2e_contratos_reais`, `e2e_atualizacao`, `e2e_importar`, `teste_bp/e2e_bp.js`, `e2e_e23` com arquivo de contrato.
+  - ClamAV: 0 vírus em 5 arquivos (padrão, em branco, Gerencial e as 2 cópias compartilhadas).
+- **Entrega V18:** `EARL_Forecast_V18.html`, `EARL_Forecast_V18_em_branco.html` e este prompt.
 
 ### e30 — handover pela barra (sonda → várias operações → fechar embarque → e-mail); inventário: caixinha do valor financeiro — entrega _V17 (04/12/2026)
 

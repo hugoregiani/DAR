@@ -98,6 +98,28 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e31 (04/12/2026) — SO, WBS e VIDA de cada operação no handover
+
+Correção pedida pelo Hugo ("as informações de SO, WBS e VIDA são individuais por operação"). Na e30 a SO e a WBS eram uma
+só para o handover inteiro (só a VIDA era por operação). Agora as três são de cada operação:
+
+- **Passo "Enviar Handover"** (`renderEngHoId`, `eng_e30.js`): tabela `.eng-hoid-tab` (sem o filtro das tabelas,
+  `data-tf="0"`) com uma linha por operação (`tr.eng-hoid-op`): Sales Order * (`.eng-hoid-so`, 9 números), WBS
+  (`.eng-hoid-wbs`, opcional) e Nº VIDA * (quando a operação exige). Cada linha vem com o que a própria operação já tem
+  (não copia de uma para a outra). Avisos `.eng-hoid-err-so` / `.eng-hoid-err-vida` dizem qual operação falta.
+- **Rascunho** (`hoDraft`): como já era a VIDA (`vida` da operação principal `pjId`, `vidas` das outras), a SO fica em
+  `so`/`sos` e a WBS em `wbs`/`wbss`; `hoSoDe(hd, j)` e `hoWbsDe(hd, j)` leem (sem valor no rascunho, vale o da operação);
+  `engHoCampos` monta os três ao "Continuar" sem perder o que foi digitado (voltar e mudar a seleção).
+- **Itens** (`patch_e31.py`): cada operação mostra "SO … · WBS …" (`engHoSoWbsTag`, `.ho-sowbs`, vermelho sem SO); o botão
+  "alterar SO, WBS e VIDA" (`.eng-ho-alterar`) volta ao passo; as pendências pedem a SO de cada operação.
+- **Registro e e-mail** (`eng_app.js`): `operacoes[].salesOrder` / `.wbs`; `salesOrder` e `wbs` do handover = as
+  diferentes, juntas com " / " (o assunto fica "SO 460100104 / 460100555"); a identificação traz as da 1ª operação; a
+  tabela "Operações incluídas" (e o texto simples) ganhou as colunas Sales Order e WBS. Cada operação grava a sua SO,
+  WBS e VIDA. Revisão de um handover enviado (`engHoSoIni`/`engHoWbsIni`): a SO e a WBS de cada operação (os handovers
+  de antes, com uma SO só, continuam abrindo).
+- Teste: `tests/e2e_e30.js` (seção 4 refeita: SOs diferentes, WBS diferentes, a 2ª operação não herda a SO da 1ª, voltar
+  mantém o digitado, revisão mostra a de cada operação).
+
 ### e30 (04/12/2026) — handover pela barra (sonda → várias operações → fechar embarque → e-mail); inventário: caixinha do valor financeiro
 
 Pedidos do Hugo (código novo em `eng_e30.js`; blocos de patch em `patch_e30.py`; o resto em `eng_app.js`,

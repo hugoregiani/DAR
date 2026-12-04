@@ -667,9 +667,6 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .eng-hosel-emb.on{color:#CC0000;font-weight:700}
 .eng-hosel-env th,.eng-hosel-env td{font-size:11.5px;padding:5px 8px}
 .eng-hosel-env .btn-o{font-size:11px;padding:3px 9px}
-.eng-hoid-ops{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.eng-hoid-op{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.eng-hoid-opt{flex:1;min-width:200px;font-size:12.5px;color:var(--ink)}
 .hm-banner-dica{font-size:11.5px;color:var(--ink-2);font-style:italic;max-width:340px}
 /* e30: inventário — caixinha "entra no valor (US$)" por química */
 .ei-fin-th,.ei-fin{width:28px;text-align:center}
@@ -680,3 +677,11 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .ei-card-fora{color:var(--ink-3)}
 .ei-fin-rod{font-weight:400;font-size:11px;color:var(--ink-2)}
 .ei-fin-nfora{color:#8A5A00}
+/* e31: SO, WBS e VIDA de cada operação (passo "Enviar Handover" e itens) */
+.eng-hoid-tab th,.eng-hoid-tab td{font-size:12px;padding:6px 8px;vertical-align:middle}
+.eng-hoid-tab .eng-hoid-opt{min-width:220px;color:var(--ink)}
+.eng-hoid-tab .eng-hoid-so{width:150px;font-family:var(--fm)}
+.eng-hoid-tab .eng-hoid-wbs{width:170px}
+.ho-sowbs{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.ho-sowbs b{color:var(--ink);font-family:var(--fm)}
+.ho-sowbs.err,.ho-sowbs.err b{color:#CC0000}
