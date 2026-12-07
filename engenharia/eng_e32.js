@@ -47,12 +47,25 @@
     qFirme: x.f,
     qCont: x.c
   }));
-  // necessidade de uma linha do handover: Σ por operação de max(firme × (1 + backup), contingência)
+  /* necessidade de uma linha do handover (e34, pedido do Hugo, 07/12/2026: "o app soma o cenário firme + BU e ainda
+     soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir o pior cenário, o que atende as
+     operações simultaneamente com a menor quantidade de produto possível"). Antes (e32/e33) era Σ por operação de
+     max(firme × (1 + backup), contingência): com o firme numa operação e a contingência noutra (ex.: a operação inteira
+     em contingência), as duas se somavam. Agora, por produto, nas operações do handover:
+       cenário firme     = Σ firme × (1 + backup)
+       cenário de conting. = Σ por operação de max(firme, contingência), sem backup (as operações firmes acontecem com o
+                           firme; a linha em contingência substitui o firme da mesma operação; a operação inteira em
+                           contingência entra com a dela)
+       necessidade       = o maior dos dois (escolha do Hugo: 50 firme + 80 numa operação em contingência, BU 100% →
+                           max(100, 50 + 80) = 130; 50 firme + 80 cont. na mesma operação → max(100, 80) = 100). */
   var engNecCen = (it, bu) => {
     var f = 1 + (Number(bu) || 0) / 100;
     var po = it && it.porOp;
     if (!po || !Object.keys(po).length) return (Number(it && it.previsto) || 0) * f;
-    return Object.values(po).reduce((a, p) => a + Math.max((p.f || 0) * f, p.c || 0), 0);
+    var v = Object.values(po);
+    var firme = v.reduce((a, p) => a + (p.f || 0), 0);
+    var cont = v.reduce((a, p) => a + Math.max(p.f || 0, p.c || 0), 0);
+    return Math.max(firme * f, cont);
   };
   // consumo previsto de uma linha do handover (sem backup): Σ por operação do maior cenário, max(firme, contingência)
   var engConsCen = it => {
@@ -60,11 +73,13 @@
     var v = po && Object.keys(po).length ? Object.values(po).reduce((a, p) => a + Math.max(p.f || 0, p.c || 0), 0) : Number(it && it.previsto) || 0;
     return Math.round(v * 100) / 100;
   };
-  // selo da linha do handover com contingência (químicas e casing): "contingência 80 (sem backup) · maior cenário"
+  // e34: o cenário de contingência de uma linha do handover (null = a linha não tem contingência)
+  var engCenCont = q => q && Number(q.contQ) > 0 ? engConsCen(q) : null;
+  // selo da linha do handover com contingência (químicas e casing): "contingência 80 · cenário de contingência 130"
   var engCenTag = q => q && Number(q.contQ) > 0 ? engH("div", {
     className: "eng-cen-tag",
-    title: 'Cenário de contingência (sem backup). A necessidade atende o maior cenário de cada operação: firme + backup ou a contingência.'
-  }, 'contingência ' + fmtNum(q.contQ) + (q.uom ? ' ' + q.uom : '') + ' (sem backup)') : null;
+    title: 'Consumo total = o maior entre o cenário firme + backup (Σ firme × (1 + backup)) e o cenário de contingência (sem backup: as operações firmes com o firme, a contingência no lugar do firme da mesma operação e as operações em contingência com a delas).'
+  }, 'contingência ' + fmtNum(q.contQ) + (q.uom ? ' ' + q.uom : '') + ' · cenário de contingência ' + fmtNum(engCenCont(q)) + ' (sem backup)') : null;
 
   /* ---- operação inteira em contingência: sem contingência nas linhas ---- */
   var ENG_CONT_LIN = ['ppuNeeds', 'chems', 'casingNeeds', 'peopleNeeds', 'equipNeeds'];

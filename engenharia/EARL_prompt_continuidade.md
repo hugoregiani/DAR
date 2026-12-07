@@ -6,7 +6,16 @@
 >
 > **O que entregar (pedido do Hugo, 27/11/2026, desde a V08):** só o arquivo padrão limpo `EARL_Forecast_Vnn.html` e este prompt (`EARL_prompt_continuidade_Vnn.md`). Não mandar um arquivo por contrato nem o PDF do passo a passo, a não ser que ele peça. Os arquivos dos contratos continuam sendo gerados para os testes.
 >
-> **Última atualização:** 04/12/2026 — **entrega _V20: EARL Forecast e33 + Gerencial g29**:
+> **Última atualização:** 07/12/2026 — **entrega _V21: EARL Forecast e34** (o Gerencial continua g29):
+> - **Correção pedida pelo Hugo:** "para uma química que contém uma quantidade firme e uma quantidade para contingência o app soma o valor do cenário firme + BU e ainda soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir pior cenário, o que atende as operações simultaneamente com a menor quantidade de produto possível". A conta era feita operação por operação e somada; com o firme numa operação e a contingência noutra (por exemplo, uma operação inteira em contingência), os dois cenários se somavam.
+> - **Regra nova** (por produto, nas operações marcadas no handover): **consumo total = o maior entre o cenário firme + backup** (soma do firme × (1 + backup)) **e o cenário de contingência** (sem backup: as operações firmes com o firme, a contingência no lugar do firme da mesma operação e as operações em contingência com a delas). Escolha do Hugo, no exemplo 50 gal firme + 80 gal numa operação em contingência, BU 100%: max(100, 50 + 80) = **130 gal** (antes 180). Firme e contingência na mesma operação continuam como na e32: 50 + 80 → max(100, 80) = 100.
+> - Prévia do embarque, itens, Excel e e-mail com as colunas **"Cenário firme + backup"** e **"Cenário de contingência (sem backup)"** ao lado do "Consumo total (pior cenário)"; a contingência sozinha continua nas colunas das operações ("cont. 80").
+> - Entrega: `EARL_Forecast_V21.html`, `EARL_Forecast_V21_em_branco.html` e `EARL_prompt_continuidade_V21.md`. Ver "e34" em 4-E.
+> - Montagem: `python3 engenharia/build_incremental.py 703a8dd <saída>` (patch novo `patch_e34.py`).
+> - **Pendente (continua):** a planilha do banco de químicos/casing não chegou; o título da operação ainda não vai para as planilhas exportadas nem para os Indicadores; narração do vídeo tutorial parada; o walkthrough (PDF e vídeos) ainda mostra o handover antigo e o inventário só de químicos (refazer junto com a narração).
+> - Testes: (a bateria completa ainda estava rodando neste commit; o resultado entra no commit seguinte).
+>
+> Antes, em 04/12/2026 — **entrega _V20: EARL Forecast e33 + Gerencial g29**:
 > - **Inventário de casing nas sondas (pedido do Hugo):** na contagem, escolher primeiro o **"Tipo de material"** (🧪 Químicos | 🔩 Casing); a busca do SAP procura só no catálogo daquele tipo (casing: o Banco de casing equipment). A tela mostra o **COGS completo da sonda e separado por tipo**: KPIs "Valor a bordo", "Químicos a bordo" e "Casing a bordo" (US$), o valor de cada tipo no cartão da sonda, a coluna "Tipo" (com filtro) e o rodapé por tipo no "Inventário atual". A planilha "Inventário das sondas" ganhou "Tipo de material" (última coluna); os Indicadores recebem o tipo e o valor por tipo.
 > - **Cores das sondas no importar:** o "⬇ Exportar dados" leva as cores das sondas e o "⬆ Importar dados" mantém. Mesma sonda com cores diferentes: vale a do **contrato de serviço**.
 > - **Janelas (todas, no Forecast e nos Indicadores):** além de mudar de tamanho, **movem-se** arrastando pelo título (duplo clique no título volta ao lugar) e **só fecham pelos botões** (clique fora não fecha; Esc continua). Os painéis pequenos dentro da janela (filtro ▾ das tabelas) fecham com o clique fora deles.
@@ -764,6 +773,17 @@ Pedidos do Hugo (12/11/2026): "No envio do email do Handover preciso que inclua 
   - Painel de Compras: `engenharia` 37, `invariantes` 64, `pedidos_enviados` 15, `regressao` 6, `reproduzir` ok.
   - Ajustes de expectativa nos testes antigos (mudanças pedidas): sonda "NS-32 - Norbe VIII" nos seletores, no assunto do e-mail e na matriz do Gerencial; coluna "Saldo na sonda" no e-mail; colunas novas nas exportações; versão g16.
 - **Pendências:** os textos novos ainda sem EN/ES; a tabela de câmbio não tem importação por planilha (é digitada); a "Frente" do PA ainda precisa de ajuste (a planilha fatura com outra regra).
+
+### e34 — necessidade do embarque pelo pior cenário (sem somar os dois cenários) — entrega _V21 (07/12/2026)
+
+- **Pedido do Hugo (07/12/2026):** "Preciso que revise as contas para embarques de material. Fiz uma revisão e percebi que para uma química que contém uma quantidade firme e uma quantidade para contingência o app soma o valor do cenário firme + BU e ainda soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir pior cenário, o que atende as operações simultaneamente com a menor quantidade de produto possível."
+- **Pergunta desta entrega:** exemplo (BU 100%) "Operação 1 firme 50 gal; Operação 2 inteira em contingência 80 gal; hoje 180" → resposta do Hugo: **130 gal** (o cenário de contingência inclui as operações firmes: max(50 + 50, 50 + 80)); a outra opção era 100 (max(100, 80)).
+- **Conta (`eng_e32.js`):** `engNecCen(it, bu)` = max(Σ f × (1 + bu), Σ max(f, c)), com `it.porOp[opId] = {f, c}` (sem `porOp`: previsto × (1 + bu), como antes); `engCenCont(q)` = o cenário de contingência (Σ max(f, c)) quando a linha tem contingência (`contQ` > 0), senão null; `engConsCen` ("Copiar previsto → solicitado") não mudou (= o cenário de contingência, que já é ≥ o firme). O `engCenTag` (selo da linha nos itens) diz "contingência 80 · cenário de contingência 130 (sem backup)".
+- **Telas e e-mail:** `eng_e33.js` (`engHoPrevia`: colunas "Cenário firme + backup" `.eng-hosel-thcf` e "Cenário de contingência (sem backup)" `.eng-hosel-thcc`/`.eng-hosel-cc`; resumo `engHoPreviaRes` e o Excel `engHoPreviaXls` com "Cenário firme + backup", "Contingência (sem backup)", "Cenário de contingência (sem backup)"); `eng_app.js` (registro com `cenCont`; e-mail com as duas colunas de cenário, a nota "o maior entre o cenário firme + backup … e o cenário de contingência …" e o texto simples com os dois cenários; handover de antes da e33, sem `porOp`, continua com "Contingência (sem backup)").
+- **Patch `patch_e34.py`:** versão `EARL Forecast e34 (base v115)` e o comentário do `hoCalc`. Gerencial sem mudança (g29).
+- **Dados de antes:** handovers já enviados guardam a necessidade calculada na época; a revisão ("✎ Revisar / reenviar") recalcula pela regra nova.
+- **Testes:** (e2e_e34 18/18, e2e_e33 70/70, e2e_e32 45/45; o resto da bateria entra no commit seguinte).
+- **Entrega V21:** `EARL_Forecast_V21.html`, `EARL_Forecast_V21_em_branco.html` e este prompt.
 
 ### e33 + g29 — inventário de casing, cores das sondas no importar, janelas que movem, COGS sem a contingência, handover pelo pior cenário — entrega _V20 (04/12/2026)
 

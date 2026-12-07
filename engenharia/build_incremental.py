@@ -104,6 +104,8 @@ import patch_e32  # noqa: E402
 patch_e32.aplicar(rep)
 import patch_e33  # noqa: E402
 patch_e33.aplicar(rep)
+import patch_e34  # noqa: E402
+patch_e34.aplicar(rep)
 
 open(OUT, 'w', encoding='utf-8').write(s)
 print('ok →', OUT, '(%.1f MB)' % (len(s.encode('utf-8')) / 1e6))

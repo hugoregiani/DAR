@@ -98,6 +98,32 @@ A Engenharia do EARL separada do resto do sistema, agora chamada **EARL Forecast
 - **Exportações:** "Consumo de produtos químicos", "Casing equipment" e "Pessoal" ganharam **Contingência (linha)** e **Risco da linha (%)**; a operação já tinha Contingência e Risco (%). O Painel de Compras aplica o risco da linha.
 - **Cards** da aba "Consumo e receita" com profundidade, como os do Gerencial g16.
 
+### e34 (07/12/2026) — necessidade do embarque pelo pior cenário, sem somar os dois cenários
+
+Pedido do Hugo: "para uma química que contém uma quantidade firme e uma quantidade para contingência o app soma o valor
+do cenário firme + BU e ainda soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir o pior
+cenário, o que atende as operações simultaneamente com a menor quantidade de produto possível". Na e32/e33 a necessidade
+era Σ por operação de max(firme × (1 + backup), contingência): com o firme numa operação e a contingência noutra (ex.: a
+operação inteira em contingência), os dois cenários se somavam (50 firme + 80 numa operação em contingência, BU 100% →
+100 + 80 = 180).
+
+- **Regra nova** (por produto, nas operações do handover; `engNecCen` no `eng_e32.js`):
+  - **cenário firme + backup** = Σ firme × (1 + backup);
+  - **cenário de contingência** = Σ por operação de max(firme, contingência), sem backup (as operações firmes com o firme,
+    a contingência da linha no lugar do firme da mesma operação, a operação inteira em contingência com a dela;
+    `engCenCont`);
+  - **consumo total (necessidade)** = o maior dos dois. Escolha do Hugo no exemplo: max(100, 50 + 80) = **130**. Firme e
+    contingência na mesma operação continuam como na e32: 50 firme + 80 cont. → max(100, 80) = 100.
+- **Telas:** a prévia do embarque ("Fechar embarque" e o passo dos itens) e o e-mail têm as colunas **"Cenário firme +
+  backup"** e **"Cenário de contingência (sem backup)"** (no lugar de "Firme + backup" e "Contingência (sem backup)"; a
+  contingência sozinha aparece nas colunas das operações, "cont. 80"); o Excel da prévia traz as duas e a contingência; o
+  selo da linha nos itens diz "contingência 80 · cenário de contingência 130 (sem backup)"; o texto simples do e-mail
+  traz os dois cenários. O handover gravado guarda `cenCont`. "Copiar previsto → solicitado" não mudou (o cenário de
+  contingência, sem backup).
+- `patch_e34.py`: versão `EARL Forecast e34 (base v115)` e o comentário do `hoCalc`. Sem mudança no Gerencial (g29).
+- Teste novo: `tests/e2e_e34.js`. Ajustados: `e2e_e33` (consumo total 140 no lugar de 150; casing 4 no lugar de 5),
+  `e2e_e32`, `e2e_e30`, `e2e_e10` (os nomes das colunas novas).
+
 ### e33 (04/12/2026) — inventário de casing, cores das sondas no importar, janelas que movem, COGS sem a contingência, handover pelo pior cenário
 
 Pedidos do Hugo de 04/12/2026. Código novo em `eng_e33.js`; blocos de patch em `patch_e33.py`; mudanças em
