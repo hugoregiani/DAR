@@ -47,39 +47,99 @@
     qFirme: x.f,
     qCont: x.c
   }));
-  /* necessidade de uma linha do handover (e34, pedido do Hugo, 07/12/2026: "o app soma o cenário firme + BU e ainda
-     soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir o pior cenário, o que atende as
-     operações simultaneamente com a menor quantidade de produto possível"). Antes (e32/e33) era Σ por operação de
-     max(firme × (1 + backup), contingência): com o firme numa operação e a contingência noutra (ex.: a operação inteira
-     em contingência), as duas se somavam. Agora, por produto, nas operações do handover:
-       cenário firme     = Σ firme × (1 + backup)
-       cenário de conting. = Σ por operação de max(firme, contingência), sem backup (as operações firmes acontecem com o
-                           firme; a linha em contingência substitui o firme da mesma operação; a operação inteira em
-                           contingência entra com a dela)
-       necessidade       = o maior dos dois (escolha do Hugo: 50 firme + 80 numa operação em contingência, BU 100% →
-                           max(100, 50 + 80) = 130; 50 firme + 80 cont. na mesma operação → max(100, 80) = 100). */
-  var engNecCen = (it, bu) => {
-    var f = 1 + (Number(bu) || 0) / 100;
+  /* necessidade de uma linha do handover (e34, correção pedida pelo Hugo, 07/12/2026). Pedido: "o app soma o cenário
+     firme + BU e ainda soma o cenário de contingência sem BU, quando deveria prever apenas para cobrir o pior cenário,
+     o que atende as operações simultaneamente com a menor quantidade de produto possível"; e depois: "em uma mesma
+     operação, uma química que tem um cenário firme e uma contingência: considerar o pior cenário (50 firme, BU 100%, e
+     80 de contingência na mesma operação = 100 galões); quando houver mais de um cenário na mesma operação, na mesma
+     química, considerar o consumo do cenário firme; e numa sequência de operações, todo o backup de uma operação
+     anterior deve ser considerado como estoque para a próxima operação".
+     Antes (e32/e33) era Σ por operação de max(firme × (1 + backup), contingência): o backup de cada operação se
+     somava e, com o firme numa operação e a contingência noutra, os dois cenários também. Agora, por produto, com as
+     operações do handover em ordem de data (k = 1, 2, …):
+       pior cenário da operação  R_k = max(firme_k × (1 + backup), contingência_k)   (contingência sem backup)
+       consumo da operação       C_k = firme_k; sem firme (operação inteira ou linha só em contingência) = contingência_k
+       necessidade               = max sobre k de (C_1 + … + C_(k−1) + R_k)
+     ou seja: o que sobra de uma operação (o backup que não foi usado) é o estoque da próxima. Exemplos (BU 100%):
+     50 firme + 80 cont. na mesma operação → 100; operação 1 com 50 firme e operação 2 inteira em contingência com 80
+     → max(100, 50 + 80) = 130; duas operações com 50 firme cada → max(100, 50 + 100) = 150 (antes 200). */
+  var engHoR2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  // as operações em ordem de data (a mesma ordem da lista do handover)
+  var engHoOrdOps = ops => [...(ops || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.well || '').localeCompare(String(b.well || '')));
+  // a conta passo a passo: {nec, cons (consumo previsto), passos [{id, f, c, r, cons, antes, tot, porCont}], pico, bu}
+  var engNecSeq = (it, bu, ordem) => {
+    var b = Number(bu) || 0,
+      fb = 1 + b / 100;
     var po = it && it.porOp;
-    if (!po || !Object.keys(po).length) return (Number(it && it.previsto) || 0) * f;
-    var v = Object.values(po);
-    var firme = v.reduce((a, p) => a + (p.f || 0), 0);
-    var cont = v.reduce((a, p) => a + Math.max(p.f || 0, p.c || 0), 0);
-    return Math.max(firme * f, cont);
+    if (!po || !Object.keys(po).length) {
+      var pv = Number(it && it.previsto) || 0;
+      return {
+        nec: engHoR2(pv * fb),
+        cons: engHoR2(pv),
+        passos: [],
+        pico: null,
+        bu: b
+      };
+    }
+    var ids = (ordem || []).filter(id => po[id]);
+    Object.keys(po).forEach(id => {
+      if (!ids.includes(id)) ids.push(id);
+    });
+    var antes = 0,
+      nec = 0,
+      pico = null,
+      passos = [];
+    ids.forEach(id => {
+      var f = Number(po[id].f) || 0,
+        c = Number(po[id].c) || 0;
+      if (!f && !c) return;
+      var rf = f * fb,
+        r = Math.max(rf, c);
+      var p = {
+        id,
+        f,
+        c,
+        r: engHoR2(r),
+        cons: f > 0 ? f : c,
+        antes: engHoR2(antes),
+        tot: engHoR2(antes + r),
+        porCont: c > rf + 1e-9
+      };
+      passos.push(p);
+      if (p.tot > nec + 1e-9) {
+        nec = p.tot;
+        pico = p;
+      }
+      antes += p.cons;
+    });
+    return {
+      nec: engHoR2(nec),
+      cons: engHoR2(antes),
+      passos,
+      pico,
+      bu: b
+    };
   };
-  // consumo previsto de uma linha do handover (sem backup): Σ por operação do maior cenário, max(firme, contingência)
-  var engConsCen = it => {
-    var po = it && it.porOp;
-    var v = po && Object.keys(po).length ? Object.values(po).reduce((a, p) => a + Math.max(p.f || 0, p.c || 0), 0) : Number(it && it.previsto) || 0;
-    return Math.round(v * 100) / 100;
+  var engNecCen = (it, bu, ordem) => engNecSeq(it, bu, ordem).nec;
+  // "Copiar previsto → solicitado": a mesma conta sem o backup (o hoCalc guarda em necSemBu)
+  var engConsCen = it => it && it.necSemBu != null ? it.necSemBu : engNecSeq(it, 0).nec;
+  // como o consumo total foi calculado (o passo que dá o maior valor), para conferir na tela, no Excel e no e-mail:
+  // "50 consumido nas operações anteriores + contingência 80 (sem backup) na operação 10/12 X2 → 130"
+  var engCalcTxt = (sq, ops) => {
+    var p = sq && sq.pico;
+    if (!p) return '';
+    var j = (ops || []).find(o => o.id === p.id);
+    var rot = j ? (j.date ? fmtD(j.date) + ' ' : '') + (engNomeOp(j) || j.well || '') + (j.contingencia ? ' (contingência)' : '') : '';
+    var fbTxt = 'firme ' + fmtNum(p.f) + (sq.bu ? ' + backup ' + fmtNum(sq.bu) + '% = ' + fmtNum(engHoR2(p.f * (1 + sq.bu / 100))) : '');
+    var oper = p.porCont ? 'contingência ' + fmtNum(p.c) + ' (sem backup)' + (p.f > 0 ? ', maior que o ' + fbTxt : '') : fbTxt + (p.c > 0 ? ', que cobre a contingência ' + fmtNum(p.c) : '');
+    return (p.antes > 0 ? fmtNum(p.antes) + ' consumido nas operações anteriores + ' : '') + oper + (rot ? ' na operação ' + rot : '') + (p.antes > 0 ? ' → ' + fmtNum(p.tot) : '');
   };
-  // e34: o cenário de contingência de uma linha do handover (null = a linha não tem contingência)
-  var engCenCont = q => q && Number(q.contQ) > 0 ? engConsCen(q) : null;
-  // selo da linha do handover com contingência (químicas e casing): "contingência 80 · cenário de contingência 130"
+  // selo da linha do handover (químicas e casing) com contingência: o firme e a contingência; a conta do consumo total
+  // (calc) fica no título e na prévia do embarque, logo acima
   var engCenTag = q => q && Number(q.contQ) > 0 ? engH("div", {
     className: "eng-cen-tag",
-    title: 'Consumo total = o maior entre o cenário firme + backup (Σ firme × (1 + backup)) e o cenário de contingência (sem backup: as operações firmes com o firme, a contingência no lugar do firme da mesma operação e as operações em contingência com a delas).'
-  }, 'contingência ' + fmtNum(q.contQ) + (q.uom ? ' ' + q.uom : '') + ' · cenário de contingência ' + fmtNum(engCenCont(q)) + ' (sem backup)') : null;
+    title: 'Consumo total (pior cenário): em cada operação, o maior entre o firme + backup e a contingência (sem backup); numa sequência de operações, o que sobra de uma operação (o backup) é o estoque da próxima.' + (q.calc ? ' Aqui: ' + q.calc + '.' : '')
+  }, 'firme ' + fmtNum(q.previsto) + ' · contingência ' + fmtNum(q.contQ) + (q.uom ? ' ' + q.uom : '')) : null;
 
   /* ---- operação inteira em contingência: sem contingência nas linhas ---- */
   var ENG_CONT_LIN = ['ppuNeeds', 'chems', 'casingNeeds', 'peopleNeeds', 'equipNeeds'];

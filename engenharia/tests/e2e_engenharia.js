@@ -153,9 +153,9 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   tem(/Embarcar até D-5/, 'corpo: comentários do handover');
   tem(/Hugo Regiani/, 'corpo: assinatura');
   conf(/HALAD-344/.test(m1.texto) && /460123456/.test(m1.texto), 'versão em texto também lista os itens');
-  // 300 lb com backup de 100% = 600. e33: a tabela é a prévia do embarque — a coluna da operação (300), firme 300,
-  // backup 100%, cenário firme + backup 600, cenário de contingência –, consumo total (pior cenário) 600, saldo —, a embarcar 600
-  conf(/HALAD-344[^<]*<\/td><td[^>]*>[^<]*<\/td><td[^>]*>300<\/td><td[^>]*>300<\/td><td[^>]*>100%<\/td><td[^>]*>600<\/td><td[^>]*>–<\/td><td[^>]*>600<\/td><td[^>]*>—<\/td><td[^>]*>600<\/td>/.test(H), 'química: previsto 300 + backup 100% = solicitado 600 (saldo na sonda: — , sem contagem)');
+  // 300 lb com backup de 100% = 600. e33/e34: a tabela é a prévia do embarque — a coluna da operação (300), consumo
+  // previsto 300, backup 100%, consumo total (pior cenário) 600, saldo —, a embarcar 600
+  conf(/HALAD-344[^<]*<\/td><td[^>]*>[^<]*<\/td><td[^>]*>300<\/td><td[^>]*>300<\/td><td[^>]*>100%<\/td><td[^>]*>600<\/td><td[^>]*>—<\/td><td[^>]*>600<\/td>/.test(H), 'química: previsto 300 + backup 100% = solicitado 600 (saldo na sonda: — , sem contagem)');
   if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'email_v1.html'), H);
 
   console.log('Depois do e-mail');

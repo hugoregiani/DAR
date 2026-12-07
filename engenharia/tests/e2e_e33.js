@@ -2,7 +2,7 @@
 // 1. COGS da operação sem as químicas/casing marcadas como contingência (só as linhas firmes);
 // 2. inventário de casing nas sondas: "Tipo de material" (Químicos | Casing) antes de incluir, a busca do SAP no catálogo
 //    do tipo, o valor a bordo da sonda completo e por tipo;
-// 3. handover: consumo total = pior cenário (e34: o maior entre o cenário firme + backup e o cenário de contingência; a
+// 3. handover: consumo total = pior cenário (e34: em cada operação o maior entre o firme + backup e a contingência; o backup de uma operação é o estoque da próxima; a
 //    operação inteira em contingência entra como contingência, na mesma linha), COGS a embarcar por produto e o total, a prévia
 //    do embarque também no passo dos itens e no e-mail, "Copiar previsto → solicitado" e os botões "← Voltar";
 // 4. janelas: mover pelo título e não fechar com clique fora;
@@ -206,58 +206,58 @@ const foto = async (pg, nome) => { if (FOTOS) await pg.screenshot({path: path.jo
     const cab = (await p.locator(sec + ' thead th').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
     const i = cab.findIndex(t => t.toUpperCase().indexOf(col.toUpperCase()) === 0);
     if (i < 0) return '(sem coluna ' + col + ')';
-    return (await p.locator(sec + ' tbody tr', {hasText: prod}).first().locator('td').nth(i).innerText()).trim();
+    return (await p.locator(sec + ' tbody tr', {hasText: prod}).first().locator('td').nth(i).innerText()).trim().split('\n')[0].trim(); // e34: só o número (embaixo vem "como foi calculado")
   };
   const cabSel = (await p.locator('.eng-hosel-quim thead th').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
-  conf(['Firme', 'Backup %', 'Cenário firme + backup', 'Cenário de contingência (sem backup)', 'Consumo total (pior cenário)', 'A bordo', 'A embarcar', 'COGS a embarcar (US$)'].every(c => cabSel.includes(c)), 'prévia: Firme, Backup, Cenário firme + backup, Cenário de contingência, Consumo total (pior cenário), A bordo, A embarcar e COGS a embarcar (e34)', cabSel);
+  conf(['Consumo previsto', 'Backup %', 'Consumo total (pior cenário)', 'A bordo', 'A embarcar', 'COGS a embarcar (US$)'].every(c => cabSel.includes(c)), 'prévia: Consumo previsto, Backup, Consumo total (pior cenário), A bordo, A embarcar e COGS a embarcar (e34)', cabSel);
   const iOpC = cabSel.findIndex(t => /\(contingência\)/.test(t) && /05\/01/.test(t));
   conf(iOpC > 0, 'a coluna da operação em contingência diz "(contingência)"', cabSel);
   conf(await p.locator('.eng-hosel-quim tbody tr', {hasText: P0.q1}).count() === 1, 'uma linha só por produto: a operação em contingência entra na mesma linha (antes era uma linha separada)');
   conf((await p.locator('.eng-hosel-quim tbody tr', {hasText: P0.q1}).first().locator('td').nth(iOpC).innerText()).trim() === 'cont. 10', 'na coluna da operação em contingência: "cont. 10"');
-  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Firme')) === 70 && num(await celula('.eng-hosel-quim', P0.q1, 'Cenário de contingência')) === 110 && num(await celula('.eng-hosel-quim', P0.q1, 'Cenário firme + backup')) === 140, 'firme 70 (50 + 20), cenário firme + backup 140, cenário de contingência 110 (80 no lugar de 50 + 20 + 10) (e34)', [await celula('.eng-hosel-quim', P0.q1, 'Firme'), await celula('.eng-hosel-quim', P0.q1, 'Cenário de contingência'), await celula('.eng-hosel-quim', P0.q1, 'Cenário firme + backup')]);
-  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Consumo total')) === 140, 'consumo total (pior cenário) = max(140, 110) = 140 — o maior dos dois cenários, sem somar (e34; antes 150)', await celula('.eng-hosel-quim', P0.q1, 'Consumo total'));
+  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Consumo previsto')) === 80, 'consumo previsto 80: o firme de A (50, com a contingência 80 na mesma operação) + B 20 + C (em contingência) 10 (e34)', await celula('.eng-hosel-quim', P0.q1, 'Consumo previsto'));
+  conf(num(await celula('.eng-hosel-quim', P0.q1, 'Consumo total')) === 100, 'consumo total (pior cenário) = max(A: 50 + 50, B: 50 + 40, C: 70 + 10) = 100 — o backup de uma operação é o estoque da próxima (e34; antes 150)', await celula('.eng-hosel-quim', P0.q1, 'Consumo total'));
   conf(num(await celula('.eng-hosel-quim', P0.q1, 'A bordo')) === 10, 'a bordo 10 (a contagem do inventário)');
   const embQ1 = num(await celula('.eng-hosel-quim', P0.q1, 'A embarcar'));
-  conf(embQ1 >= 130 && perto(num(await celula('.eng-hosel-quim', P0.q1, 'COGS a embarcar')), embQ1 * 4), 'COGS a embarcar = A embarcar × US$ 4 (' + embQ1 + ')', await celula('.eng-hosel-quim', P0.q1, 'COGS a embarcar'));
+  conf(embQ1 >= 90 && perto(num(await celula('.eng-hosel-quim', P0.q1, 'COGS a embarcar')), embQ1 * 4), 'COGS a embarcar = A embarcar × US$ 4 (' + embQ1 + ')', await celula('.eng-hosel-quim', P0.q1, 'COGS a embarcar'));
   const embQ2 = num(await celula('.eng-hosel-quim', P0.q2, 'A embarcar'));
   const totQ = embQ1 * 4 + embQ2 * 10;
   conf(perto(num(await p.innerText('.eng-hosel-quim .eng-hosel-cogs-tot')), totQ), 'linha do total: COGS a embarcar das químicas = ' + usd(totQ), await p.innerText('.eng-hosel-quim .eng-hosel-cogs-tot'));
-  conf(num(await celula('.eng-hosel-cas', P0.c1, 'Consumo total')) === 4 && num(await celula('.eng-hosel-cas', P0.c1, 'A bordo')) === 7 && /coberto/.test(await celula('.eng-hosel-cas', P0.c1, 'A embarcar')) && /US\$ 0,00/.test(await p.innerText('.eng-hosel-cas .eng-hosel-cogs-tot')), 'casing: consumo 4 = max(2 × 2, 3 + 1) (e34); a bordo 7 (inventário de casing) → coberto, COGS US$ 0,00', await celula('.eng-hosel-cas', P0.c1, 'Consumo total'));
+  conf(num(await celula('.eng-hosel-cas', P0.c1, 'Consumo total')) === 4 && num(await celula('.eng-hosel-cas', P0.c1, 'A bordo')) === 7 && /coberto/.test(await celula('.eng-hosel-cas', P0.c1, 'A embarcar')) && /US\$ 0,00/.test(await p.innerText('.eng-hosel-cas .eng-hosel-cogs-tot')), 'casing: consumo 4 = max(A: max(2 × 2, 3), C: 2 + 1) (e34); a bordo 7 (inventário de casing) → coberto, COGS US$ 0,00', await celula('.eng-hosel-cas', P0.c1, 'Consumo total'));
   await foto(p, '3_previa');
   conf(/COGS a embarcar/.test(await p.innerText('.eng-hosel-res')) && perto(num(await p.innerText('.eng-hosel-cogs-geral')), totQ), 'resumo da prévia com o COGS total a embarcar', await p.innerText('.eng-hosel-cogs-geral'));
   await p.click('.eng-hosel-ok');
   await p.waitForSelector('.eng-hoid');
   await p.click('.eng-hoid-ok');
   await p.waitForSelector('.ho-modal');
-  conf(await p.locator('.ho-modal .eng-ho-previa .eng-hosel-quim').count() === 1 && num(await celula('.ho-modal .eng-hosel-quim', P0.q1, 'Consumo total')) === 140, 'passo dos itens: a mesma prévia do embarque (por operação), com o consumo total 140');
+  conf(await p.locator('.ho-modal .eng-ho-previa .eng-hosel-quim').count() === 1 && num(await celula('.ho-modal .eng-hosel-quim', P0.q1, 'Consumo total')) === 100, 'passo dos itens: a mesma prévia do embarque (por operação), com o consumo total 100');
   await foto(p, '4_itens');
   const tq = p.locator('.ho-modal .ho-tbl').first();
   const cabIt = (await tq.locator('thead th').allTextContents()).map(t => t.trim());
   conf(cabIt.includes('Consumo total (pior cenário)') && cabIt[cabIt.length - 1] === 'COGS a embarcar (US$)', 'tabela dos itens: "Consumo total (pior cenário)" e a coluna "COGS a embarcar (US$)"', cabIt);
   const linQ1 = tq.locator('tbody tr', {hasText: P0.q1}).first();
-  conf(num((await linQ1.locator('td').allInnerTexts())[4]) === 140, 'itens: consumo total 140');
-  conf(/cenário de contingência 110/.test(await linQ1.locator('td').nth(2).innerText()), 'itens: o selo mostra a contingência e o cenário de contingência (110)', await linQ1.locator('td').nth(2).innerText());
+  conf(num((await linQ1.locator('td').allInnerTexts())[4]) === 100, 'itens: consumo total 100');
+  conf(/firme 70 · contingência 90/.test(await linQ1.locator('td').nth(2).innerText()), 'itens: o selo mostra o firme (70) e a contingência (90)', await linQ1.locator('td').nth(2).innerText());
   await linQ1.locator('td').nth(7).locator('input').fill('200');
   await p.waitForTimeout(200);
   conf(num(await celula('.ho-modal .eng-hosel-quim', P0.q1, 'A embarcar')) === 200 && perto(num(await linQ1.locator('td').nth(8).innerText()), 800), 'mudar o solicitado para 200: a prévia e o COGS acompanham (US$ 800,00)', await linQ1.locator('td').nth(8).innerText());
   await p.locator('.ho-modal button', {hasText: 'Copiar previsto'}).first().click();
   await p.waitForTimeout(200);
-  conf(Number(await linQ1.locator('td').nth(7).locator('input').inputValue()) === 110, '"Copiar previsto → solicitado" continua: max(50, 80) + max(20, 0) + max(0, 10) = 110', await linQ1.locator('td').nth(7).locator('input').inputValue());
+  conf(Number(await linQ1.locator('td').nth(7).locator('input').inputValue()) === 80, '"Copiar previsto → solicitado" continua (a mesma conta sem backup): max(A: 80, B: 50 + 20, C: 70 + 10) = 80', await linQ1.locator('td').nth(7).locator('input').inputValue());
   const solQ2 = Number(await tq.locator('tbody tr', {hasText: P0.q2}).first().locator('td').nth(7).locator('input').inputValue());
-  const totQ2 = 110 * 4 + solQ2 * 10;
+  const totQ2 = 80 * 4 + solQ2 * 10;
   conf(perto(num(await tq.locator('.eng-ho-cogs-tot').innerText()), totQ2), 'rodapé da tabela: COGS total a embarcar = ' + usd(totQ2), await tq.locator('.eng-ho-cogs-tot').innerText());
   await p.click('.ho-modal .eng-ho-volta');
   await p.waitForSelector('.eng-hoid');
   conf(await p.locator('.eng-hoid-so').first().inputValue() === '460100331', '"← Voltar": volta ao passo SO, WBS e VIDA, com o que já estava');
   await p.click('.eng-hoid-volta');
   await p.waitForSelector('.eng-hosel');
-  conf(await p.locator('.eng-hosel-op input:checked').count() === 3 && num(await celula('.eng-hosel-quim', P0.q1, 'A embarcar')) === 110, '"← Voltar às operações": as 3 continuam marcadas e o solicitado (110) fica guardado');
+  conf(await p.locator('.eng-hosel-op input:checked').count() === 3 && num(await celula('.eng-hosel-quim', P0.q1, 'A embarcar')) === 80, '"← Voltar às operações": as 3 continuam marcadas e o solicitado (80) fica guardado');
   await p.click('.eng-hosel-ok');
   await p.waitForSelector('.eng-hoid');
   await p.click('.eng-hoid-ok');
   await p.waitForSelector('.ho-modal');
-  conf(Number(await p.locator('.ho-modal .ho-tbl').first().locator('tbody tr', {hasText: P0.q1}).first().locator('td').nth(7).locator('input').inputValue()) === 110, 'de volta aos itens, nada se perdeu');
-  // solicitado abaixo da diferença a mobilizar (110 < 130): pede a justificativa
+  conf(Number(await p.locator('.ho-modal .ho-tbl').first().locator('tbody tr', {hasText: P0.q1}).first().locator('td').nth(7).locator('input').inputValue()) === 80, 'de volta aos itens, nada se perdeu');
+  // solicitado abaixo da diferença a mobilizar (80 < 90): pede a justificativa
   await p.locator('.ho-modal .ho-just-row input').first().fill('teste e33: material reservado');
   const solC1 = Number(await p.locator('.ho-modal .ho-tbl').nth(1).locator('tbody tr', {hasText: P0.c1}).first().locator('td').nth(7).locator('input').inputValue());
   const totGeral = totQ2 + solC1 * 100;
@@ -272,13 +272,13 @@ const foto = async (pg, nome) => { if (FOTOS) await pg.screenshot({path: path.jo
   const tabQ = (m.html.split(/Químicas \(/)[1] || '').split('</table>')[0];
   const tabTxt = tabQ.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   conf(/10\/12\/2026 A-33/.test(tabTxt) && /05\/01\/2027 C-33 \(contingência\)/.test(tabTxt) && /\|50 · cont\. 80\|/.test(tabTxt) && /\|cont\. 10\|/.test(tabTxt), 'e-mail: a prévia com uma coluna por operação (quantidades de cada uma)', tabTxt.slice(0, 500));
-  conf(/Consumo total \(pior cenário\)/.test(tabQ) && /Cenário firme \+ backup/.test(tabQ) && /Cenário de contingência \(sem backup\)/.test(tabQ) && /\|140\|110\|140\|/.test(tabTxt) && /COGS a embarcar \(US\$\)/.test(tabQ) && tabTxt.indexOf(usd(440)) >= 0, 'e-mail: cenário firme + backup 140, cenário de contingência 110, consumo total (pior cenário) 140 e COGS a embarcar US$ 440,00', tabTxt.slice(0, 900));
+  conf(/Consumo total \(pior cenário\)/.test(tabQ) && /Consumo previsto/.test(tabQ) && /Como foi calculado/.test(tabQ) && tabTxt.indexOf('|50 · cont. 80|20|cont. 10|80|100%|100|firme 50 + backup 100% = 100, que cobre a contingência 80 na operação 10/12/2026 A-33|') >= 0 && /COGS a embarcar \(US\$\)/.test(tabQ) && tabTxt.indexOf(usd(320)) >= 0, 'e-mail: consumo previsto 80, consumo total (pior cenário) 100, como foi calculado e COGS a embarcar US$ 320,00 (e34)', tabTxt.slice(0, 900));
   conf(/Total a embarcar — químicas/.test(tabQ) && tabTxt.indexOf(usd(totQ2)) >= 0, 'e-mail: linha do total do COGS a embarcar das químicas (' + usd(totQ2) + ')');
   conf(/COGS a embarcar/.test(m.html.split('Químicas (')[0]) && /pior cenário/.test(m.html), 'e-mail: o COGS a embarcar na identificação e a explicação do pior cenário');
   conf(/por operação: .*A-33 50 · cont\. 80/.test(m.texto) && m.texto.indexOf('COGS total a embarcar (químicas): ' + usd(totQ2)) >= 0, 'e-mail em texto simples: as quantidades por operação e o COGS total', m.texto.slice(0, 600));
   const H = await p.evaluate(() => (loadDB().handovers || []).slice(-1)[0]);
   const hq = H && H.quimicos.find(q => q.produto === P0.q1);
-  conf(hq && hq.necessidade === 140 && hq.contQ === 90 && hq.cenCont === 110 && Object.keys(hq.porOp || {}).length === 3 && hq.porOp.e33C.c === 10 && hq.cogsU === 4 && perto(hq.cogsEmbarcar, 440), 'handover gravado: necessidade 140, contingência 90, cenário de contingência 110, as 3 operações e o COGS', hq);
+  conf(hq && hq.necessidade === 100 && hq.contQ === 90 && hq.consumo === 80 && Object.keys(hq.porOp || {}).length === 3 && hq.porOp.e33C.c === 10 && hq.cogsU === 4 && perto(hq.cogsEmbarcar, 320), 'handover gravado: necessidade 100, contingência 90, consumo previsto 80, as 3 operações e o COGS', hq);
   await p.waitForTimeout(300);
 
   console.log('5. Cores das sondas no exportar/importar');

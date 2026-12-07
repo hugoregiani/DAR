@@ -98,10 +98,10 @@
      e-mail, com as operações e as quantidades, para revisar os cálculos; manter o Copiar previsto → solicitado"; "um
      botão de voltar".
      - hoCalc (patch_e33.py): a operação inteira em contingência entra na MESMA linha do produto, como o cenário de
-       contingência dela (sem backup). Consumo total = engNecCen. e34 (07/12/2026): o maior entre o cenário firme +
-       backup (Σ firme × (1 + backup)) e o cenário de contingência (Σ por operação de max(firme, contingência), sem
-       backup) — antes era Σ por operação de max(firme × (1 + backup), contingência), que somava os dois cenários
-       quando o firme e a contingência estavam em operações diferentes.
+       contingência dela (sem backup). Consumo total = engNecCen. e34 (07/12/2026): em cada operação o pior cenário
+       (o maior entre o firme + backup e a contingência), com o consumo da operação = o firme (sem firme, a
+       contingência), e o que sobra de uma operação (o backup) é o estoque da próxima (engNecSeq, eng_e32.js) — antes
+       era Σ por operação de max(firme × (1 + backup), contingência), que somava o backup de cada operação.
      - COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (químicas, casing, custos; US$); total por tabela.
      - engHoPrevia: a tabela da prévia (passo "Fechar embarque", passo dos itens; o e-mail tem a mesma no hoEmailMontar). */
   var engR2 = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -130,8 +130,8 @@
     sem: 0
   });
   var engHoCogsCel = q => !(Number(q.solicitado) > 0) ? '–' : engHoCogsU(q) == null ? 'sem COGS' : engUsdTxt(engHoCogsEmb(q));
-  // firme com o backup da linha (Σ firme × (1 + backup))
-  var engHoFirmeBu = q => engR2((Number(q.previsto) || 0) * (1 + (Number(q.backup) || 0) / 100));
+  // e34: o consumo previsto da linha (o firme; a operação ou a linha só em contingência com a dela)
+  var engHoConsPrev = q => q.consumo != null ? q.consumo : Number(q.previsto) || 0;
   var engHoOpCab = j => (j.date ? fmtD(j.date) : 'sem data') + ' · ' + engNomeOp(j) + (j.contingencia ? ' (contingência)' : '');
   // a tabela da prévia do embarque (químicas ou casing)
   var engHoPrevia = (c, tit, linhas, cls) => {
@@ -156,17 +156,11 @@
       className: "eng-hosel-thc"
     }, " (conting\xEAncia)"))), engH("th", {
       className: "ec-num"
-    }, "Firme"), engH("th", {
+    }, "Consumo previsto"), engH("th", {
       className: "ec-num"
     }, "Backup %"), engH("th", {
-      className: "ec-num eng-hosel-thcf",
-      title: "\u03A3 firme \xD7 (1 + backup)"
-    }, "Cen\xE1rio firme + backup"), engH("th", {
-      className: "ec-num eng-hosel-thcc",
-      title: "Sem backup: as opera\xE7\xF5es firmes com o firme, a conting\xEAncia no lugar do firme da mesma opera\xE7\xE3o e as opera\xE7\xF5es em conting\xEAncia com a delas (em cada opera\xE7\xE3o, o maior entre o firme e a conting\xEAncia)"
-    }, "Cen\xE1rio de conting\xEAncia (sem backup)"), engH("th", {
-      className: "ec-num",
-      title: "O maior entre o cen\xE1rio firme + backup e o cen\xE1rio de conting\xEAncia: atende as opera\xE7\xF5es com a menor quantidade"
+      className: "ec-num eng-hosel-thtot",
+      title: "Em cada opera\xE7\xE3o, o pior cen\xE1rio: o maior entre o firme + backup e a conting\xEAncia (sem backup). Numa sequ\xEAncia de opera\xE7\xF5es, o que sobra de uma opera\xE7\xE3o (o backup) \xE9 o estoque da pr\xF3xima: o consumo total \xE9 o maior valor de (consumo das opera\xE7\xF5es anteriores + o pior cen\xE1rio da opera\xE7\xE3o)."
     }, "Consumo total (pior cen\xE1rio)"), engH("th", {
       className: "ec-num"
     }, "A bordo"), engH("th", {
@@ -187,15 +181,13 @@
         className: "ec-num"
       }, engHoQtdTxt((q.porOp || {})[j.id]) || '–')), engH("td", {
         className: "ec-num"
-      }, fmtNum(q.previsto)), engH("td", {
+      }, fmtNum(engHoConsPrev(q))), engH("td", {
         className: "ec-num"
       }, fmtNum(q.backup) + '%'), engH("td", {
-        className: "ec-num"
-      }, fmtNum(engHoFirmeBu(q))), engH("td", {
-        className: "ec-num eng-hosel-cc"
-      }, engCenCont(q) != null ? fmtNum(engCenCont(q)) : '–'), engH("td", {
         className: "ec-num eng-hosel-cons"
-      }, fmtNum(q.necessidade)), engH("td", {
+      }, fmtNum(q.necessidade), q.calc && engH("div", {
+        className: "eng-hosel-calc"
+      }, q.calc)), engH("td", {
         className: "ec-num"
       }, q.aBordo != null ? fmtNum(q.aBordo) : '—'), engH("td", {
         className: 'ec-num eng-hosel-emb' + (emb > 0 ? ' on' : '')
@@ -205,7 +197,7 @@
     })), engH("tfoot", null, engH("tr", {
       className: "eng-ho-tot"
     }, engH("td", {
-      colSpan: 10 + ops.length
+      colSpan: 8 + ops.length
     }, 'Total a embarcar — ' + tit.toLowerCase() + (tot.sem ? ' (' + tot.sem + ' item(ns) sem COGS no Banco de Dados, fora do total)' : '')), engH("td", {
       className: "ec-num eng-hosel-cogs-tot"
     }, engUsdTxt(tot.usd)))))) : engH("div", {
@@ -221,18 +213,18 @@
       className: "eng-help eng-hosel-res"
     }, engH("b", null, nEmb + ' item(ns) a embarcar'), ' · ', engH("b", {
       className: "eng-hosel-cogs-geral"
-    }, 'COGS a embarcar ' + engUsdTxt(engR2(tq.usd + tc.usd))), ' (químicas ' + engUsdTxt(tq.usd) + ' · casing ' + engUsdTxt(tc.usd) + ')', ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing) no firme. Consumo total = o pior cenário: o maior entre o cenário firme + backup e o cenário de contingência (sem backup: as operações firmes com o firme, a contingência no lugar do firme da mesma operação e as operações em contingência com a delas). ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : '');
+    }, 'COGS a embarcar ' + engUsdTxt(engR2(tq.usd + tc.usd))), ' (químicas ' + engUsdTxt(tq.usd) + ' · casing ' + engUsdTxt(tc.usd) + ')', ' · backup padrão ' + fmtNum(hoBuDe(hd, 'quim')) + '% (químicas) e ' + fmtNum(hoBuDe(hd, 'cas')) + '% (casing) no firme. Consumo total = o pior cenário: em cada operação, o maior entre o firme + backup e a contingência (sem backup; com firme e contingência na mesma operação, o consumo previsto é o firme); numa sequência de operações, o que sobra de uma operação (o backup) é o estoque da próxima. ', c.ab ? 'A bordo: ' + c.ab.fonte + '.' : 'Sem contagem no Inventário das sondas nem DAR desta sonda: a bordo = 0.', c.eqp.length ? ' Equipamentos: ' + c.eqp.length + ' tipo(s).' : '', c.offshore ? c.pes.length ? ' Pessoal: ' + c.pes.length + ' embarque(s).' : '' : c.equipe.length ? ' Pessoal: ' + c.equipe.length + ' função(ões).' : '');
   };
   // Excel da prévia (o mesmo nos dois passos)
   var engHoPreviaXls = c => {
     var ops = c.ops || [];
-    var cab = ['SAP', 'Produto', 'Unidade', ...ops.map(engHoOpCab), 'Firme', 'Backup %', 'Cenário firme + backup', 'Contingência (sem backup)', 'Cenário de contingência (sem backup)', 'Consumo total (pior cenário)', 'A bordo', 'A embarcar', 'COGS unitário (US$)', 'COGS a embarcar (US$)'];
+    var cab = ['SAP', 'Produto', 'Unidade', ...ops.map(engHoOpCab), 'Firme', 'Contingência (sem backup)', 'Consumo previsto', 'Backup %', 'Consumo total (pior cenário)', 'Como foi calculado', 'A bordo', 'A embarcar', 'COGS unitário (US$)', 'COGS a embarcar (US$)'];
     var celX = v => !v ? '' : v.c ? engHoQtdTxt(v) : v.f || '';
     var lin = l => {
       var t = engHoCogsTot(l);
-      return [...l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...ops.map(j => celX((q.porOp || {})[j.id])), q.previsto, q.backup, engHoFirmeBu(q), Number(q.contQ) || '', engCenCont(q) != null ? engCenCont(q) : '', q.necessidade, q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0, engHoCogsU(q) != null ? engHoCogsU(q) : '', Number(q.solicitado) > 0 && engHoCogsU(q) != null ? engHoCogsEmb(q) : '']), ['', 'Total a embarcar' + (t.sem ? ' (' + t.sem + ' sem COGS)' : ''), '', ...ops.map(() => ''), '', '', '', '', '', '', '', '', '', t.usd]];
+      return [...l.map(q => [q.sap || '', q.produto + (q.cont ? ' (contingência)' : ''), q.uom || '', ...ops.map(j => celX((q.porOp || {})[j.id])), q.previsto, Number(q.contQ) || '', engHoConsPrev(q), q.backup, q.necessidade, q.calc || '', q.aBordo != null ? q.aBordo : '', Number(q.solicitado) || 0, engHoCogsU(q) != null ? engHoCogsU(q) : '', Number(q.solicitado) > 0 && engHoCogsU(q) != null ? engHoCogsEmb(q) : '']), ['', 'Total a embarcar' + (t.sem ? ' (' + t.sem + ' sem COGS)' : ''), '', ...ops.map(() => ''), '', '', '', '', '', '', '', '', '', t.usd]];
     };
-    var larg = [12, 40, 9, ...ops.map(() => 22), 11, 10, 14, 14, 18, 16, 11, 12, 13, 15];
+    var larg = [12, 40, 9, ...ops.map(() => 22), 11, 14, 13, 10, 16, 60, 11, 12, 13, 15];
     engBaixarXlsx('Previa handover ' + (engRigCod(c.rig) || 'sonda') + ' ' + todayStr(), [['Químicas', [cab, ...lin(c.quim)], larg], ['Casing', [cab, ...lin(c.cas)], larg], ['Operações', [['Sonda', 'Data', 'Poço', 'Título', 'Operação', 'Contrato', 'Contingência'], ...ops.map(j => [rigFmt(c.rig), j.date ? fmtD(j.date) : '', j.well || '', engTitOp(j), tipoTxt(j) || j.tipoOp || '', (ctDoJob(j) || {}).name || j.contratoLabel || '', j.contingencia ? 'Sim' : 'Não'])], [24, 12, 18, 30, 26, 30, 13]]]);
   };
   // a seção "Prévia do embarque" no passo dos itens (a mesma do "Fechar embarque por operação")

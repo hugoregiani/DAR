@@ -209,7 +209,7 @@ const RIG = 'hg_rig_11_norbeviii';
   const tabQ = (m.html.split('Químicas (1)')[1] || '').split('</table>')[0];
   conf(/Saldo na sonda/.test(tabQ) && />7</.test(tabQ), 'e-mail: tabela de químicas com a coluna “Saldo na sonda” (7, da contagem de 01/11/2026)', tabQ.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
   conf(/Inventário das sondas, contagem de 01\/11\/2026/.test(m.html) && /saldo na sonda 7/.test(m.texto), 'e-mail diz de onde vem o saldo (contagem de 01/11/2026) e o texto simples também traz', m.texto.split('\n').find(l => /saldo na sonda/.test(l)));
-  conf(!/Contingência · risco 50%/.test(m.html) && /Contingência · risco 20%/.test(m.html) && /Cenário de contingência \(sem backup\)/.test(tabQ), 'e-mail: item PPU em contingência com o risco (20%); a química em contingência no “Cenário de contingência (sem backup)” (e32/e34)');
+  conf(!/Contingência · risco 50%/.test(m.html) && /Contingência · risco 20%/.test(m.html) && /Como foi calculado/.test(tabQ) && /contingência \d+ \(sem backup\)/.test(tabQ), 'e-mail: item PPU em contingência com o risco (20%); a química em contingência no “Como foi calculado” (sem backup) (e32/e34)');
   conf(/Sonda<\/td><td[^>]*>NS-32 - Norbe VIII/.test(m.html), 'identificação: Sonda “NS-32 - Norbe VIII”');
   await foto(page, 'e10_6_email');
 

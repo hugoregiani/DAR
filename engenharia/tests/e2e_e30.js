@@ -53,7 +53,7 @@ async function baixar(page, acao) {
   const celula = async (sec, prod, col) => {
     const cab = await p.locator(sec + ' thead th').allInnerTexts();
     const i = cab.findIndex(t => t.replace(/\s+/g, ' ').trim().toUpperCase().indexOf(col.toUpperCase()) === 0);
-    return (await p.locator(sec + ' tbody tr', {hasText: prod}).first().locator('td').nth(i).innerText()).trim();
+    return (await p.locator(sec + ' tbody tr', {hasText: prod}).first().locator('td').nth(i).innerText()).trim().split('\n')[0].trim(); // e34: só o número (embaixo vem "como foi calculado")
   };
 
   console.log('1. "✉ Handover" na barra, ao lado de "⧉ Criar template"; fora da janela da operação');
@@ -100,11 +100,12 @@ async function baixar(page, acao) {
   });
   const q = (prod, col) => celula('.eng-hosel-quim', prod, col);
   conf(await q('HALAD-344', '18/11/2026') === '300' && await q('HALAD-344', '15/12/2026') === '300', 'uma coluna por operação (300 em cada)');
-  // e33/e34: a prévia é a do pior cenário — Firme, Backup, Cenário firme + backup, Cenário de contingência, Consumo total
-  conf(await q('HALAD-344', 'Firme') === '600', 'firme 600');
-  conf(await q('HALAD-344', 'Backup') === '100%' && await q('HALAD-344', 'Cenário firme + backup') === '1.200' && await q('HALAD-344', 'Consumo total') === '1.200', 'backup padrão 100% → consumo total (pior cenário) 1.200');
+  // e33/e34: a prévia é a do pior cenário — Consumo previsto, Backup, Consumo total (o backup de uma operação é o
+  // estoque da próxima)
+  conf(await q('HALAD-344', 'Consumo previsto') === '600', 'consumo previsto 600 (300 + 300)');
+  conf(await q('HALAD-344', 'Backup') === '100%' && await q('HALAD-344', 'Consumo total') === '900', 'backup padrão 100% → consumo total (pior cenário) max(300 × 2, 300 + 300 × 2) = 900 (o backup da 1ª operação é o estoque da 2ª; antes 1.200)', await q('HALAD-344', 'Consumo total'));
   conf(num(await q('HALAD-344', 'A bordo')) === ref.halad.qtd, 'a bordo = última contagem do Inventário das sondas (' + ref.halad.qtd + ')', await q('HALAD-344', 'A bordo'));
-  conf(num(await q('HALAD-344', 'A embarcar')) === 1200 - ref.halad.qtd, 'a embarcar = necessidade − a bordo', await q('HALAD-344', 'A embarcar'));
+  conf(num(await q('HALAD-344', 'A embarcar')) === 900 - ref.halad.qtd, 'a embarcar = necessidade − a bordo', await q('HALAD-344', 'A embarcar'));
   conf(await p.locator('.eng-hosel-quim .eng-hosel-emb.on').count() === 2, 'itens a embarcar em destaque');
   conf(/Inventário das sondas, contagem de 05\/11\/2026/.test(await p.innerText('.eng-hosel-res')), 'diz de onde vem o a bordo');
   conf(await p.locator('.eng-hosel-cas tbody tr').count() === 1, 'casing equipment na prévia');

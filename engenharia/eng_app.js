@@ -88,7 +88,10 @@
         f: engR2(p.f),
         c: engR2(p.c)
       }]));
-      if (engCenCont(q) != null) o.cenCont = engCenCont(q); // e34: o cenário de contingência (sem backup)
+      // e34: o consumo previsto (o firme; sem firme, a contingência) e como o consumo total foi calculado (o backup de
+      // uma operação é o estoque da próxima)
+      if (q.consumo != null) o.consumo = engR2(q.consumo);
+      if (q.calc) o.calc = q.calc;
       o.cogsU = engHoCogsU(q);
       o.cogsEmbarcar = o.cogsU == null ? null : engR2(o.cogsU * sol);
       if (comLotes) {
@@ -193,8 +196,9 @@
       sem: 0
     });
     var firmeBu = q => engR2((Number(q.previsto) || 0) * (1 + (Number(q.backup) || 0) / 100));
-    // e34: o cenário de contingência gravado (ou calculado pelas quantidades de cada operação)
-    var cenContDe = q => q.cenCont != null ? q.cenCont : engCenCont(q);
+    // e34: handover com o consumo previsto (a conta em sequência: o backup de uma operação é o estoque da próxima)
+    var temSeq = l => (l || []).some(q => q.consumo != null);
+    var temCalc = l => (l || []).some(q => q.calc);
     var ident = [['Cliente', rec.clienteName], ['Contrato', [rec.contratoLabel, rec.contratoNumero].filter(Boolean).join(' · ')], ['Sonda', [rec.sonda || '—', rec.offshore ? 'offshore' : 'onshore', rec.base].filter(Boolean).join(' · ')], ['Poço', o0.well || '—'], ['Operação', nomeOp(o0) || '—'], ['Data prevista', o0.date ? fmtD(o0.date) : '—'], ['Duração prevista', o0.dur ? o0.dur + (o0.dur === 1 ? ' dia' : ' dias') : ''], ['Sales Order (SO)', soOp(o0)], ['WBS', wbsOp(o0)], ['Nº VIDA', vidaDe(o0)], ['Contingência', hoOpCont(o0)], ['COGS a embarcar', temCogs((rec.quimicos || []).concat(rec.casing || [])) ? engUsdTxt(engR2(cogsSoma(rec.quimicos).usd + cogsSoma(rec.casing).usd)) + ' (químicas ' + engUsdTxt(cogsSoma(rec.quimicos).usd) + ' · casing ' + engUsdTxt(cogsSoma(rec.casing).usd) + ')' : ''], ['Versão do handover', String(rec.versao || 1)], ['Engenheiro responsável', rec.engenheiro || ''], ['Gerado em', fmtDH(quando)]];
     /* e10: as químicas sempre com a coluna "Saldo na sonda" (última contagem do Inventário das sondas, ou o DAR);
        o casing só quando houver saldo */
@@ -204,12 +208,17 @@
     var linhasMat = (l, comLotes) => (l || []).map(q => {
       var r = [q.sap || '—', q.produto || '—', q.uom || ''];
       if (temPorOp(l)) ops.forEach(o => r.push(qtdOp((q.porOp || {})[o.id])));
-      r.push(hoNum(q.previsto), hoNum(q.backup) + '%');
-      if (temPorOp(l)) r.push(hoNum(firmeBu(q)));
-      // e34: com as quantidades de cada operação, o cenário de contingência (a contingência sozinha está nas colunas
-      // das operações); handover de antes da e33, a contingência
-      if (temPorOp(l)) r.push(cenContDe(q) != null ? hoNum(cenContDe(q)) : '–');else if (temCen(l)) r.push(Number(q.contQ) > 0 ? hoNum(q.contQ) : '–');
-      r.push(hoNum(q.necessidade));
+      if (temSeq(l)) {
+        // e34: consumo previsto, backup, consumo total e como foi calculado
+        r.push(hoNum(q.consumo != null ? q.consumo : q.previsto), hoNum(q.backup) + '%', hoNum(q.necessidade));
+        if (temCalc(l)) r.push(q.calc || '–');
+      } else {
+        // handover de antes da e34 (como foi enviado)
+        r.push(hoNum(q.previsto), hoNum(q.backup) + '%');
+        if (temPorOp(l)) r.push(hoNum(firmeBu(q)));
+        if (temCen(l) || temPorOp(l)) r.push(Number(q.contQ) > 0 ? hoNum(q.contQ) : '–');
+        r.push(hoNum(q.necessidade));
+      }
       if (temBordo(l, comLotes)) r.push(hoNum(q.aBordo));
       r.push(hoNum(q.solicitado));
       if (temCogs(l)) r.push(cogsTxt(q));
@@ -221,10 +230,15 @@
     var headMat = (l, comLotes) => {
       var h = ['SAP', 'Produto', 'Unid.'];
       if (temPorOp(l)) ops.forEach(o => h.push(opCab(o)));
-      h.push(temPorOp(l) ? 'Firme' : 'Previsto', 'Backup');
-      if (temPorOp(l)) h.push('Cenário firme + backup');
-      if (temPorOp(l)) h.push('Cenário de contingência (sem backup)');else if (temCen(l)) h.push('Contingência (sem backup)');
-      h.push(temPorOp(l) ? 'Consumo total (pior cenário)' : 'Necessidade');
+      if (temSeq(l)) {
+        h.push('Consumo previsto', 'Backup', 'Consumo total (pior cenário)');
+        if (temCalc(l)) h.push('Como foi calculado');
+      } else {
+        h.push(temPorOp(l) ? 'Firme' : 'Previsto', 'Backup');
+        if (temPorOp(l)) h.push('Firme + backup');
+        if (temCen(l) || temPorOp(l)) h.push('Contingência (sem backup)');
+        h.push(temPorOp(l) ? 'Consumo total (pior cenário)' : 'Necessidade');
+      }
       if (temBordo(l, comLotes)) h.push('Saldo na sonda');
       h.push(temPorOp(l) ? 'A embarcar' : 'Solicitado');
       if (temCogs(l)) h.push('COGS a embarcar (US$)');
@@ -278,7 +292,7 @@
     sec('Químicas (' + quim.length + ')');
     add(quim.length ? tabMat(quim, true, 'químicas') : mailP('<span style="color:#8E979D">Nenhuma química prevista.</span>'));
     // e32/e33: o pior cenário de cada operação
-    var notaCen = l => temPorOp(l) ? ' Consumo total (pior cenário): o maior entre o cenário firme + backup (soma do firme com o backup) e o cenário de contingência (sem backup: as operações firmes com o firme, a contingência no lugar do firme da mesma operação e as operações em contingência com a delas).' + (temCogs(l) ? ' COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (US$).' : '') : temCen(l) ? ' Contingência: o outro cenário do produto na operação, sem backup; a necessidade atende o maior cenário (o firme com backup ou a contingência).' : '';
+    var notaCen = l => temSeq(l) ? ' Consumo total (pior cenário): em cada operação, o maior entre o firme + backup e a contingência (sem backup; com firme e contingência na mesma operação, o consumo previsto é o firme); numa sequência de operações, o que sobra de uma operação (o backup) é o estoque da próxima, então o consumo total é o maior valor de (consumo das operações anteriores + o pior cenário da operação).' + (temCogs(l) ? ' COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (US$).' : '') : temPorOp(l) ? ' Consumo total (pior cenário): em cada operação, o maior entre o firme com backup e a contingência (sem backup), somado operação a operação; a operação inteira em contingência entra como contingência.' + (temCogs(l) ? ' COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (US$).' : '') : temCen(l) ? ' Contingência: o outro cenário do produto na operação, sem backup; a necessidade atende o maior cenário (o firme com backup ou a contingência).' : '';
     if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste.' + hEsc(notaCen(quim)) + ' Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
     sec('Casing equipment (' + cas.length + ')');
     add(cas.length ? tabMat(cas, false, 'casing') : mailP('<span style="color:#8E979D">Nenhum item de casing previsto.</span>'));
@@ -316,7 +330,7 @@
     var n2 = 1;
     var tt = t => ++n2 + '. ' + t.toUpperCase();
     if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'SO ' + soOp(o), wbsOp(o) ? 'WBS ' + wbsOp(o) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
-    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), Number(q.solicitado) > 0 && q.cogsEmbarcar != null ? 'COGS a embarcar ' + engUsdTxt(q.cogsEmbarcar) : '', (q.porOp ? 'firme ' : 'previsto ') + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', 'backup ' + hoNum(q.backup) + '%', q.porOp ? 'cenário firme + backup ' + hoNum(firmeBu(q)) : '', q.porOp && cenContDe(q) != null ? 'cenário de contingência ' + hoNum(cenContDe(q)) : '', q.porOp ? 'consumo total (pior cenário) ' + hoNum(q.necessidade) : '', q.porOp ? 'por operação: ' + ops.map(o => opCab(o) + ' ' + qtdOp(q.porOp[o.id])).join('; ') : '', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
+    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), Number(q.solicitado) > 0 && q.cogsEmbarcar != null ? 'COGS a embarcar ' + engUsdTxt(q.cogsEmbarcar) : '', (q.porOp ? 'firme ' : 'previsto ') + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', q.consumo != null ? 'consumo previsto ' + hoNum(q.consumo) : '', 'backup ' + hoNum(q.backup) + '%', q.porOp ? 'consumo total (pior cenário) ' + hoNum(q.necessidade) : '', q.calc ? 'como foi calculado: ' + q.calc : '', q.porOp ? 'por operação: ' + ops.map(o => opCab(o) + ' ' + qtdOp(q.porOp[o.id])).join('; ') : '', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
     tl(tt('Químicas'), quim.map(q => txtMat(q, true)));
     if (temCogs(quim)) T.push('- COGS total a embarcar (químicas): ' + engUsdTxt(cogsSoma(quim).usd));
     tl(tt('Casing equipment'), cas.map(q => txtMat(q, false)));

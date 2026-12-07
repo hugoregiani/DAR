@@ -713,3 +713,6 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .eng-ho-previa .eng-sec-h{display:flex;align-items:center;gap:6px}
 .ho-op .eng-cont-pill{color:#fff}
 .eng-hosel-prev th{white-space:normal;vertical-align:bottom}
+/* e34: como o consumo total do embarque foi calculado (o backup de uma operação é o estoque da próxima) */
+.eng-hosel-calc{font-size:10px;font-weight:400;color:var(--ink-3);white-space:normal;min-width:170px;max-width:280px;margin:2px 0 0 auto;line-height:1.3}
+.eng-cen-tag{white-space:normal;max-width:300px;margin-left:auto;line-height:1.3}
