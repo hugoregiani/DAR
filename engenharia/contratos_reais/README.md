@@ -95,6 +95,37 @@ node contratos_reais/remontar_do_json.js EARL_Engenharia.html <planilha.xlsx> <e
   concluídas US$ 6.883.311,45 e COGS US$ 572.458,89 iguais à planilha; previstas US$ 8.846.302,17 no app × US$ 9.156.644,10
   na planilha (câmbio do app × 5,1496 da planilha); com `--cambio-planilha`, US$ 16.039.955,55 = planilha.
 
+## Receita por contrato e mês, separada em cobrança em US$ e em R$ (`receita_por_moeda/`, 08/12/2026)
+
+Pedido do Hugo (08/12/2026): "monte uma planilha de Excel com as receitas por contratos por mês separadas em
+cobranças em Reais e cobranças em dólares. Pode retornar todo o valor na moeda americana, mas separe em linhas
+diferentes". Ele manda os .json exportados do app ("⬇ Exportar dados", um por grupo ou o "📦 Arquivo completo").
+
+```bash
+cd engenharia
+node contratos_reais/receita_por_moeda/extrair.js EARL_Engenharia.html <pasta> <arquivo1.json> [arquivo2.json …]
+python3 -I contratos_reais/receita_por_moeda/montar_xlsx.py <pasta>/dados.json <saída.xlsx> <pasta>/mapa.json
+python3 <skill xlsx>/scripts/recalc.py <saída.xlsx> 90
+```
+
+- **extrair.js:** importa os .json no app pelo "⬆ Importar dados", **com o câmbio do arquivo**, e tira do pacote dos
+  Indicadores (`engGerDados().pacote`) cada operação dos contratos dos arquivos. Para cada item PPU: parte com preço
+  em US$ = qtd × preço US$; parte com preço em R$ = valor em US$ do item − a parte em US$ (= R$ ÷ câmbio do mês);
+  itens `AJ+`/`AJ−` à parte. A receita é a **esperada**, igual à dos Indicadores: prevista × (1 − risco da linha) ×
+  (1 − risco da operação); realizada × (1 − risco da operação); mês = data do serviço (realizada) ou data planejada
+  (prevista); canceladas não entram. Confere que as partes somam a receita de cada operação.
+- **montar_xlsx.py:** abas "Receita por mês" (cada contrato: "Cobrança em US$", "Cobrança em R$ (em US$)", "Ajuste
+  para o valor da planilha" quando o contrato tem AJ, e o total; totais por grupo, total geral, "% cobrado em R$";
+  todas as células são SUMIFS da aba Operações), "Resumo mensal" (por mês e por ano, com o gráfico US$ × R$),
+  "Operações" (uma linha por operação; R$ original em azul, a conversão é fórmula pelo câmbio), "Câmbio" (editável)
+  e "Notas". Ajuste de centavos (contrato sem AJ de verdade) vai para a linha em US$ (o item AJ é em US$).
+- **Conferir:** depois do `recalc.py` (0 erros), compare cada célula contrato × mês com o `dados.json` (o `mapa.json`
+  diz a linha de cada contrato) e o total geral com a soma da receita das operações.
+- **Resultado (08/12/2026, os 4 grupos do Hugo: Direct Sales, Contratos SPOT, Serviços, Drilling Contractors):**
+  30 contratos, 880 operações, jan/25 a fev/28. Total US$ 99.507.283 = cobrança em US$ 75.330.045 + cobrança em R$
+  25.192.229 (25,3%) + ajustes −1.014.992. Diferença máxima célula × app: US$ 0,03. Os .json e a planilha não vão
+  para o repositório (dados reais).
+
 ## Os dois formatos de planilha (`leitor_planilhas.js`)
 
 | | por colunas (PA, BW, BDII, Shell, BP) | por linhas (CE, DC) |
