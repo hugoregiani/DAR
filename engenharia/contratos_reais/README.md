@@ -64,6 +64,37 @@ Teste de ponta a ponta (abre cada HTML como o usuário abre):
 node contratos_reais/e2e_contratos_reais.js <pasta das planilhas> <pasta dos HTML> [PA DC …] [--telas <pasta>]
 ```
 
+## Remontar um contrato a partir do .json exportado (`remontar_do_json.js`, 08/12/2026)
+
+Pedido do Hugo (08/12/2026): "revise o arquivo, monte as operações no app e retorne o arquivo .json para que eu
+substitua o contrato do P&A". Ele mandou a planilha nova (`Forecast_PA_2026-2027.xlsx`, só a aba **Forecast**,
+sem o "Banco de dados contratos") e o .json do contrato exportado do app ("⬇ Exportar dados").
+
+```bash
+cd engenharia
+node contratos_reais/remontar_do_json.js EARL_Engenharia.html <planilha.xlsx> <exportado.json> <saída> [--cambio-planilha] [--hoje AAAA-MM-DD]
+```
+
+- **Preços, reajustes e câmbio vêm do .json** (o contrato como está no app), não da planilha. O .json precisa ter
+  um contrato só. A planilha precisa da aba Forecast por colunas (rótulos na coluna F; o layout do P&A).
+- **Casamento:** cada coluna da planilha é casada com a operação do app de mesma sonda e poço (data, descrição e
+  itens PPU desempatam). A casada mantém o id, o título, a VIDA, os equipamentos, o histórico (com uma linha
+  "Operação atualizada pela planilha …") e o "concluída por"/consumo lançado de quem concluiu. As novas ganham id
+  novo (`pl_pa_106`…). As do app que não estão mais na planilha saem. Operação cancelada no app que a planilha traz
+  como concluída fica concluída (o histórico guarda o cancelamento) e vai para o relatório.
+- **Câmbio (padrão: não muda o do app):** as concluídas ficam exatamente com a RECEITA FINAL (o ajuste `AJ+`/`AJ−`
+  é calculado com o câmbio do app); as previstas seguem o preço do contrato e o câmbio do app (o relatório mostra,
+  mês a mês, a diferença para a planilha, que é só de câmbio). Com `--cambio-planilha`, o .json leva o câmbio que a
+  planilha usou em cada mês e tudo bate com a planilha, mas ao importar a pessoa marca "Usar o câmbio do arquivo"
+  (muda também os outros contratos que têm preço em R$).
+- **Conferência:** abre o app com os dados do .json da pessoa, importa o montado pelo "⬆ Importar dados", confere
+  a receita e o COGS de cada operação pelo pacote dos Indicadores e exporta pelo "⬇ Exportar dados" (o `&` sai do
+  nome do arquivo). Saída: o .json, `relatorio.json` (mudanças por operação, ajustes, previstas por mês). Sai com
+  erro se alguma operação não bater ou se o app der erro.
+- **Resultado com a planilha do P&A (08/12/2026):** 162 operações (88 concluídas; 103 casadas, 59 novas, 2 saíram),
+  concluídas US$ 6.883.311,45 e COGS US$ 572.458,89 iguais à planilha; previstas US$ 8.846.302,17 no app × US$ 9.156.644,10
+  na planilha (câmbio do app × 5,1496 da planilha); com `--cambio-planilha`, US$ 16.039.955,55 = planilha.
+
 ## Os dois formatos de planilha (`leitor_planilhas.js`)
 
 | | por colunas (PA, BW, BDII, Shell, BP) | por linhas (CE, DC) |
