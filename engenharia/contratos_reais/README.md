@@ -97,6 +97,10 @@ node contratos_reais/remontar_do_json.js EARL_Engenharia.html <planilha.xlsx> <e
 
 ## Receita por contrato e mês, separada em cobrança em US$ e em R$ (`receita_por_moeda/`, 08/12/2026)
 
+**Desde a V22 (e35) o app tem o botão "💲 Receita em US$ e R$"**, que gera a mesma planilha direto do arquivo
+(`eng_e35.js`). Estes scripts continuam para quando o Hugo mandar os .json e para conferir o botão (as duas
+planilhas devem dar os mesmos números).
+
 Pedido do Hugo (08/12/2026): "monte uma planilha de Excel com as receitas por contratos por mês separadas em
 cobranças em Reais e cobranças em dólares. Pode retornar todo o valor na moeda americana, mas separe em linhas
 diferentes". Ele manda os .json exportados do app ("⬇ Exportar dados", um por grupo ou o "📦 Arquivo completo").

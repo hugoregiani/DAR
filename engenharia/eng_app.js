@@ -1797,7 +1797,11 @@
     className: "btn-o eng-planilhas",
     onClick: () => abrirEngExp(),
     title: "Baixa planilhas separadas dos contratos marcados: invent\xE1rio das sondas, consumo de produtos qu\xEDmicos, casing equipment e pessoal (o Painel de Compras usa o invent\xE1rio e o consumo de qu\xEDmicos)"
-  }, "\u2B07 Exportar planilhas"), engH("input", {
+  }, "\u2B07 Exportar planilhas"), engH("button", {
+    className: "btn-o eng-rx-btn",
+    onClick: () => engRxAbrir(), // e35: planilha Excel da receita por contrato e mês, separada em cobrança em US$ e em R$
+    title: "Baixa uma planilha Excel com a receita de cada contrato, m\xEAs a m\xEAs, tudo em US$, separada em linhas: o que \xE9 cobrado em US$ e o que \xE9 cobrado em R$ (convertido pelo c\xE2mbio do m\xEAs). \xC9 a receita esperada dos Indicadores."
+  }, "\uD83D\uDCB2 Receita em US$ e R$"), engH("input", {
     ref: engRestRef,
     type: "file",
     accept: "application/json,.json",
