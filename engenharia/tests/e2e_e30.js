@@ -44,6 +44,10 @@ async function baixar(page, acao) {
   const {browser, page: p, errs} = await abrir(ARQ, {w: 1440, h: 1000, hoje: '2026-11-28'});
   await p.waitForSelector('.eng-tools', {timeout: 60000});
   await montar(p);
+  // e36: o handover usa a SALES ORDER - CONSIGNAÇÃO (soConsig); a dm04 tem a mesma SO nas duas
+  await p.evaluate(() => { const d = loadDB(); d.plannedJobs.forEach(j => { if (j.id === 'dm04') j.soConsig = j.salesOrder; }); saveDB(d); });
+  await p.reload();
+  await p.waitForSelector('.eng-tools', {timeout: 60000});
   conf(Number((/ e(\d+) /.exec(await p.evaluate(() => EARL_VERSION)) || [])[1]) >= 30, 'versão e30 ou mais nova', await p.evaluate(() => EARL_VERSION));
   await p.click('.eng2-card:has-text("P&A")');
   await p.waitForSelector('.gp[data-pj]');
@@ -170,7 +174,7 @@ async function baixar(page, acao) {
   const st = await p.evaluate(() => { const d = loadDB(); return {ho: d.handovers.filter(h => h.status === 'email'), mail: d.hoMail, j4: d.plannedJobs.find(j => j.id === 'dm04'), j6: d.plannedJobs.find(j => j.id === 'dm06')}; });
   conf(st.ho.length === 1 && st.ho[0].opIds.join() === 'dm04,dm06' && st.ho[0].salesOrder === '460100104 / 460100555', 'um handover com as 2 operações (e as 2 SOs)', st.ho.map(h => [h.opIds, h.salesOrder]));
   conf(JSON.stringify(st.ho[0].operacoes.map(o => [o.salesOrder, o.wbs, o.vida])) === JSON.stringify([['460100104', 'BR-123.45', 'H100104'], ['460100555', 'BR-777.01', 'H654321']]), 'o handover guarda a SO, a WBS e a VIDA de cada operação', st.ho[0].operacoes.map(o => [o.salesOrder, o.wbs, o.vida]));
-  conf(st.j4.salesOrder === '460100104' && st.j6.salesOrder === '460100555' && st.j4.wbs === 'BR-123.45' && st.j6.wbs === 'BR-777.01' && st.j6.vida === 'H654321', 'cada operação gravada com a sua SO, WBS e VIDA', [st.j4.salesOrder, st.j6.salesOrder, st.j4.wbs, st.j6.wbs, st.j6.vida]);
+  conf(st.j4.soConsig === '460100104' && st.j6.soConsig === '460100555' && st.j4.wbs === 'BR-123.45' && st.j6.wbs === 'BR-777.01' && st.j6.vida === 'H654321', 'cada operação gravada com a sua SO (de consignação), WBS e VIDA', [st.j4.soConsig, st.j6.soConsig, st.j4.wbs, st.j6.wbs, st.j6.vida]);
   conf(JSON.stringify(st.mail.to) === JSON.stringify(['logistica.macae@exemplo.com', 'base.macae@exemplo.com']) && JSON.stringify(st.mail.cc) === JSON.stringify(['coordenacao.macae@exemplo.com']) && st.mail.emails.includes('base.macae@exemplo.com'), 'destinatários salvos para os próximos envios', st.mail);
 
   console.log('6. A operação mostra o handover enviado, sem botão; revisar pela barra');
@@ -259,7 +263,9 @@ async function baixar(page, acao) {
   await p.waitForSelector('.eng-hosel');
   await escolherSonda(/NS-45/);
   await opLinha('7-MRL-20-RJS').locator('input').check();
-  conf(num(await q('HALAD-344', 'A bordo')) === qN45, 'o handover continua usando a quantidade a bordo da química desmarcada (' + qN45 + ')', await q('HALAD-344', 'A bordo'));
+  // e36: a operação da NS-45 com handover enviado (e ainda não concluída) tem o consumo reservado: aparece "inventário 95 − X reservado"
+  const abTxt = await p.locator('.eng-hosel-quim tbody tr', {hasText: 'HALAD-344'}).first().innerText();
+  conf(num(await q('HALAD-344', 'A bordo')) === qN45 || new RegExp('inventário ' + qN45 + '\\b').test(abTxt), 'o handover continua usando a quantidade a bordo da química desmarcada (' + qN45 + ')', abTxt.replace(/\s+/g, ' '));
   await p.click('.eng-hosel .eng-mf button:has-text("Cancelar")');
   // contagem (editor)
   await p.locator('.ei-card', {hasText: 'NS-32'}).locator('.ei-editar').click();

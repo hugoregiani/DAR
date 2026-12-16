@@ -245,7 +245,7 @@
     var dur = Number(pj.durationDays) || 1;
     var pesPrev = (pj.peopleNeeds || []).map(n => ({
       funcao: n.funcao,
-      qty: (engNum(n.qty) || 0) * dur
+      qty: engPesPrev(pj, n).hd // e36: duração + dias antes + dias depois
     }));
     var pesReal = (c.pes || []).map(p => ({
       funcao: p.funcao,

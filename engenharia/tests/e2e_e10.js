@@ -50,7 +50,7 @@ const RIG = 'hg_rig_11_norbeviii';
     const base = {loc: 'macae', clienteName: 'Petrobras', contratoLabel: ct.numero, contratoId: CT, rigId: RIG, casing: '', tipoOutro: '', durationDays: 1, salesOrder: '', wbs: '', vida: '', anchor: 'chain', templateId: '', notes: '', equipNeeds: [], chems: [], casingNeeds: [], peopleNeeds: [], status: PJ_STATUS.PLAN, createdAt: ag, updatedAt: ag, log: []};
     d.plannedJobs = [
       {...base, id: 'e10A', well: 'A-1', tipoOp: 'LWO', date: '2026-11-20', baselineDate: '2026-11-20', contingencia: true, riscoRec: 30, risco: 50, ppuNeeds: [{ref: '10.1.1', desc: ct.items[0].desc, unit: ct.items[0].unit, qty: 10}]},
-      {...base, id: 'e10B', well: 'B-2', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', contingencia: false, riscoRec: 0, risco: null, salesOrder: '460111222',
+      {...base, id: 'e10B', well: 'B-2', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', contingencia: false, riscoRec: 0, risco: null, salesOrder: '460111222', soConsig: '460111222',
         ppuNeeds: [{ref: '10.1.1', desc: ct.items[0].desc, unit: ct.items[0].unit, qty: 10, cont: true, chance: 40}, {ref: '10.1.2', desc: ct.items[1].desc, unit: ct.items[1].unit, qty: 2}],
         chems: [{sap: q.sap, name: q.nome, unit: q.unid, qty: 10, cont: true, chance: 50}],
         peopleNeeds: [{funcao: 'Tamponeiro', qty: 1, pessoas: pePessoas({qty: 1}, '2026-12-10')}]},

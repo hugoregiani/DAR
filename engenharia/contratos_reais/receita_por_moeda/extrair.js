@@ -42,7 +42,7 @@ const [HTML, OUT, ...ARQS] = process.argv.slice(2);
       });
       const tot = real ? (o.receita || {}).usd || 0 : (((o.previsto || {}).receita) || {}).usd || 0;
       const jb = (db0.plannedJobs || []).find(x => x.id === o.id) || {};
-      return {ct: o.contratoId, id: o.id, titulo: jb.titulo || '', sonda: o.sonda, poco: o.poco, tipoOp: o.tipo, cambio, concluida: !!jb.concluida, contingencia: !!o.contingencia, tipo: real ? 'real' : 'prev', data: real ? o.realizado.data : o.data, status: o.status, risco: o.risco, f,
+      return {ct: o.contratoId, id: o.id, titulo: jb.titulo || '', sonda: o.sonda, poco: o.poco, tipoOp: o.tipo, cambio, concluida: !!jb.concluida, contingencia: !!o.contingencia, tipo: real ? 'real' : 'prev', data: real ? o.realizado.data : (o.fim || o.data), status: o.status, risco: o.risco, f,
         usd: usd * f, brl: brl * f, aj: aj * f, brlOrig: brlOrig * f, tot: tot * f, difLinhas: soma - tot};
     });
     return {versao: pac.versao, cambio: pac.cambio || null, contratos: cts.map(c => ({id: c.id, nome: c.nome, cliente: c.cliente, numero: c.numero, tipo: c.tipo})), ops,

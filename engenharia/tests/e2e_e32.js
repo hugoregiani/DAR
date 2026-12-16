@@ -59,11 +59,11 @@ const RIG = 'hg_rig_11_norbeviii';
     const Q1 = {sap: q1.sap, name: q1.nome, unit: q1.unid}, Q2 = {sap: q2.sap, name: q2.nome, unit: q2.unid}, C1 = {sap: c1.sap, name: c1.name, unit: c1.unit};
     const ppu = (qty, extra) => ({ref: ct.items[0].ref, desc: ct.items[0].desc, unit: ct.items[0].unit, qty, ...(extra || {})});
     d.plannedJobs = [
-      {...base, id: 'e32A', well: 'A-32', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', salesOrder: '460100321',
+      {...base, id: 'e32A', well: 'A-32', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', salesOrder: '460100321', soConsig: '460100321',
         chems: [{...Q1, qty: 50}, {...Q1, qty: 80, cont: true, chance: 50, _r: 'r2'}, {...Q2, qty: 30, cont: true}],
         casingNeeds: [{...C1, qty: 2}, {...C1, qty: 3, cont: true, _r: 'r3'}],
         ppuNeeds: [ppu(1, {cont: true, chance: 40})], peopleNeeds: pe('2026-12-10')},
-      {...base, id: 'e32B', well: 'B-32', tipoOp: 'LWO', date: '2026-12-20', baselineDate: '2026-12-20', salesOrder: '460100322',
+      {...base, id: 'e32B', well: 'B-32', tipoOp: 'LWO', date: '2026-12-20', baselineDate: '2026-12-20', salesOrder: '460100322', soConsig: '460100322',
         chems: [{...Q1, qty: 20}], ppuNeeds: [ppu(1)], peopleNeeds: pe('2026-12-20')},
       {...base, id: 'e32C', well: 'C-32', tipoOp: 'LWO', date: '2027-01-05', baselineDate: '2027-01-05', contingencia: true, riscoRec: 40, risco: 60,
         chems: [{...Q1, qty: 10}], ppuNeeds: [ppu(1)], peopleNeeds: pe('2027-01-05')},

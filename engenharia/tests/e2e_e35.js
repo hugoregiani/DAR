@@ -119,7 +119,7 @@ const ler = buf => {
     const add = (k, v) => { out[k] = (out[k] || 0) + v; };
     pac.operacoes.forEach(o => {
       const real = !!o.realizado, f = o.risco >= 100 ? 0 : 1 - (o.risco || 0) / 100;
-      const data = real ? o.realizado.data : o.data, ym = data.slice(0, 7);
+      const data = real ? o.realizado.data : (o.fim || o.data), ym = data.slice(0, 7);
       const ls = real ? o.realizado.ppu : o.previsto.ppu;
       let u = 0, b = 0, aj = 0;
       ls.forEach(l => {

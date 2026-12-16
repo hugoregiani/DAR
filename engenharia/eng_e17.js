@@ -110,7 +110,7 @@
     okLabel: 'Reabrir',
     danger: true,
     msg: engH("span", null, "Reabrir ", engH("b", null, d.well || '—', " \xB7 ", tipoTxt(d) || d.tipoOp), "?"),
-    hint: 'A operação volta a ser prevista e pode ser editada; a receita e o COGS voltam a ser previstos. O consumo lançado fica guardado como rascunho: “✓ Continuar a conclusão” abre com ele. As contingências já resolvidas não voltam.',
+    hint: 'A operação volta a ser prevista e pode ser editada; a receita e o COGS voltam a ser previstos. O consumo lançado fica guardado como rascunho: “✓ Continuar a conclusão” abre com ele. O consumo que saiu do inventário da sonda volta (estorno). As contingências já resolvidas não voltam.',
     onOk: () => {
       // e29: a concluída fica travada; reabrir destrava e guarda o consumo lançado como rascunho da conclusão (concRasc)
       var reabre = j => {
@@ -122,13 +122,17 @@
         delete o.concluida;
         return o;
       };
-      updateDB(x => ({
-        ...x,
-        plannedJobs: comLog((x.plannedJobs || []).map(j => {
-          if (j.id !== d.id) return j;
-          return reabre(j);
-        }), [d.id], logE('Operação reaberta (o consumo lançado ficou como rascunho da conclusão)'))
-      }), {
+      // e36: a baixa do consumo no inventário da sonda é estornada (as quantidades voltam)
+      updateDB(x0 => {
+        var x = engInvEstornoDb(x0, d.id, currentUser() || '');
+        return {
+          ...x,
+          plannedJobs: comLog((x.plannedJobs || []).map(j => {
+            if (j.id !== d.id) return j;
+            return reabre(j);
+          }), [d.id], logE('Operação reaberta (o consumo lançado ficou como rascunho da conclusão)' + (x !== x0 ? '; a baixa do consumo no inventário da sonda foi estornada' : '')))
+        };
+      }, {
         kind: 'Operação',
         action: 'Alteração',
         name: (d.well || '') + ' · ' + (d.tipoOp || ''),
@@ -153,7 +157,12 @@
       className: "btn-o eng-reabrir",
       title: "Volta a opera\xE7\xE3o para prevista (apaga o consumo lan\xE7ado)",
       onClick: () => engReabrir(d)
-    }, "\u21BA Reabrir"));
+    }, "\u21BA Reabrir"), d.otc && d.otc.email && engH("button", {
+      type: "button",
+      className: "btn-o eng-otc-eml",
+      title: 'Baixar de novo o e-mail da baixa de materiais enviado para a OTC em ' + fmtDH(d.otc.email.em),
+      onClick: () => engOtcBaixarDeNovo((db.plannedJobs || []).find(j => j.id === d.id) || d)
+    }, "\u2B07 E-mail da baixa (OTC)"));
     return engH("button", {
       className: 'btn-g eng-concluir' + (d.concRasc ? ' eng-concluir-rasc' : ''),
       title: d.concRasc ? 'Continua a conclusão salva em ' + fmtDH(d.concRasc.em) + (d.concRasc.por ? ' por ' + d.concRasc.por : '') : "Marca a opera\xE7\xE3o como conclu\xEDda: pergunta se as conting\xEAncias foram usadas e confirma o consumo",
@@ -462,7 +471,7 @@
     var ct = ctDoJob(j);
     var c = j.ppuCons;
     var real = !!c;
-    var data = real ? c.data || j.date : j.date;
+    var data = real ? c.data || j.date : engFimOp(j) || j.date; // e36: a prevista no último dia (mês da conclusão)
     var rec = 0,
       semPreco = 0;
     (real ? c.linhas || [] : j.ppuNeeds || []).forEach(l => {

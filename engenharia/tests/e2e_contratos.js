@@ -2,7 +2,7 @@
 // cadastro com planilha (xlsx e CSV do Excel em português), valores em R$ e US$, reajustes por data,
 // consumo de PPU por operação, saldo e receita (por operação, item, mês e contrato) e o Excel.
 // Uso: node tests/e2e_contratos.js [EARL_Engenharia.html] [pasta para as telas]
-const {abrir, exportarDados, filtroTopo, valorTopo, opcoesTopo} = require('./harness');
+const {abrir, exportarDados, filtroTopo, valorTopo, opcoesTopo, passarOtc} = require('./harness');
 const fs = require('fs');
 const path = require('path');
 const ARQ = process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html');
@@ -338,6 +338,7 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   // e29: o total da linha é um campo (para sobrescrever o COGS final); o calculado aparece em cinza no campo vazio
   conf(await page.getAttribute('.ec-mat-quim tbody tr:first-child .ec-cogs-tot-quim', 'placeholder') === e344 && await txt(page, '.ec-res-cogs') === e344 && !(await page.locator('.ec-res-margem').count()) && !/margem/i.test(await txt(page, '.ec-resumo')), 'consumo: COGS da química (5 × US$ 10); sem a margem (e26)', [await txt(page, '.ec-res-cogs'), await txt(page, '.ec-resumo')]);
   await page.click('.ec-cons-ok');
+  await passarOtc(page);
   await page.waitForTimeout(300);
   await fecharOp();
   await page.evaluate(() => window.engPlanView('rec'));
@@ -359,6 +360,7 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.click('.ec-conc-ok');
   await page.waitForSelector('.ec-cons-modal');
   await page.click('.ec-cons-ok');
+  await passarOtc(page);
   await page.waitForTimeout(300);
   await fecharOp();
   const jobAqui = () => page.evaluate(() => JSON.parse(localStorage.getItem('hal_cmt_db_v1')).plannedJobs.find(j => j.well === '7-TST-1-RJS'));
@@ -399,6 +401,7 @@ const kpi = (page, cls) => txt(page, '.' + cls + ' b');
   await page.click('.ec-conc-ok');
   await page.waitForSelector('.ec-cons-modal');
   await page.click('.ec-cons-ok');
+  await passarOtc(page);
   await page.waitForTimeout(300);
   await fecharOp();
   const pj2 = await jobAqui();

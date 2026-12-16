@@ -230,8 +230,8 @@ const arqX = (nome, b64) => ({name: nome, mimeType: 'application/vnd.openxmlform
   const P = await lerXlsx(page, pes.buf);
   const pp = P.Pessoal;
   conf(pp[0].slice(14).join('|') === 'Função|Pessoas previstas|Dias previstos|Homem-dia previsto|Pessoas realizadas|Dias realizados|Homem-dia realizado|Data do serviço|Contingência (linha)|Risco da linha (%)', 'pessoal: colunas (e10: com a contingência e o risco da linha)', pp[0]);
-  conf(JSON.stringify(pp.filter(l => l[13] === 'opA').map(l => l.slice(14, 18))) === JSON.stringify([['Tamponeiro', 2, 4, 8], ['Supervisor', 1, 4, 4]]), 'pessoal opA: homem-dia = pessoas × duração (2×4, 1×4)');
-  conf(JSON.stringify(pp.filter(l => l[13] === 'opC').map(l => l.slice(14, 21))) === JSON.stringify([['Tamponeiro', 2, 4, 8, 2, 3, 6]]), 'pessoal opC: previsto e lançado (2 × 3 dias = 6)');
+  conf(JSON.stringify(pp.filter(l => l[13] === 'opA').map(l => l.slice(14, 18))) === JSON.stringify([['Tamponeiro', 2, 14, 28], ['Supervisor', 1, 14, 14]]), 'pessoal opA (e36): dias de embarque = D−5 até o último dia + 5 (4 dias da operação + 10) → 2×14, 1×14', pp.filter(l => l[13] === 'opA').map(l => l.slice(14, 18)));
+  conf(JSON.stringify(pp.filter(l => l[13] === 'opC').map(l => l.slice(14, 21))) === JSON.stringify([['Tamponeiro', 2, 14, 28, 2, 3, 6]]), 'pessoal opC: previsto (e36: 2 × 14 dias de embarque) e lançado (2 × 3 dias = 6)', pp.filter(l => l[13] === 'opC').map(l => l.slice(14, 21)));
   conf(Object.fromEntries(P.Sobre.map(l => [l[0], l[1]])).Tipo === 'EARL-Eng-Pessoal' && Object.fromEntries(C.Sobre.map(l => [l[0], l[1]])).Tipo === 'EARL-Eng-Casing', 'Sobre de casing e pessoal');
   await page.click('.ei-exp-modal .modal-close');
 

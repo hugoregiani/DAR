@@ -11,7 +11,7 @@
 // 9) Indicadores: "Sondas com maior inventário", "Valor do inventário por mês", chave Receita | COGS no gráfico por
 //    contrato e o inventário em cada registro (Comparar registros).
 // Uso: node tests/e2e_e29.js [EARL_Engenharia.html]
-const {abrir, mselEscolher, mselOpcoes, filtroTopo, valorTopo, opcoesTopo} = require('./harness');
+const {abrir, mselEscolher, mselOpcoes, filtroTopo, valorTopo, opcoesTopo, passarOtc} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const fs = require('fs');
 const os = require('os');
@@ -82,6 +82,7 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'earl-e29-'));
     conf(/777,00/.test(await p.innerText('.ec-tot-cogs-cas')), 'casing: o COGS final também pode ser sobrescrito', await p.innerText('.ec-tot-cogs-cas'));
   }
   await p.click('.ec-cons-ok');
+  await passarOtc(p);
   await p.waitForTimeout(500);
   let j6 = await job(p, 'dm06');
   const l0 = j6.ppuCons && j6.ppuCons.quim.find(m => String(m.sap) === ref.chem[0].sap);
@@ -115,14 +116,18 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'earl-e29-'));
   await p.waitForSelector('.ec-cons-modal');
   conf(await p.locator('.ec-mat-quim tbody tr').first().locator('.ec-cogs-tot-quim').inputValue() === '500,125', 'concluir de novo: o COGS informado continua lá', await p.locator('.ec-mat-quim tbody tr').first().locator('.ec-cogs-tot-quim').inputValue());
   await p.click('.ec-cons-ok');
+  await passarOtc(p);
   await p.waitForTimeout(400);
   await fecharOp();
 
   console.log('3. Inventário das sondas: COGS e valor a bordo');
   const invEsp = await p.evaluate(() => {
     const d = loadDB(), u = s => (d.quimicos.find(x => String(x.sap) === String(s)) || {}).usd || 0;
-    const v = id => d.invSondas.find(x => x.id === id).itens.reduce((a, i) => a + i.qtd * u(i.sap), 0);
-    return {dm1: v('inv_dm1'), dm2: v('inv_dm2')};
+    // e36: concluir a dm06 baixa o consumo do inventário da NS-32 (registro novo); vale o último registro de cada sonda
+    const ult = id => { const rig = d.invSondas.find(x => x.id === id).rigId; return d.invSondas.filter(x => x.rigId === rig).sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)))[0]; };
+    const v = id => ult(id).itens.reduce((a, i) => a + i.qtd * u(i.sap), 0);
+    const v0 = id => d.invSondas.find(x => x.id === id).itens.reduce((a, i) => a + i.qtd * u(i.sap), 0);
+    return {dm1: v('inv_dm1'), dm2: v('inv_dm2'), o1: v0('inv_dm1'), o2: v0('inv_dm2')};
   });
   await inicio();
   await p.click('.eng2-card:has-text("P&A")');
@@ -246,7 +251,7 @@ const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'earl-e29-'));
   conf(/data da contagem/.test(await f.innerText('[data-gfcard="inv"] .g-tip')), 'passar o mouse mostra a data da contagem');
   await f.waitForSelector('.emp-card[data-emp="invmes"] .emp-svg');
   const nov = await f.$$eval('.emp-card[data-emp="invmes"] .emp-mes', l => l.map(g => g.getAttribute('aria-label')).filter(a => /^nov/.test(a)));
-  conf(nov.length === 1 && nov[0].indexOf(f2(invEsp.dm1 + invEsp.dm2).replace('US$ ', '')) >= 0, '"Valor do inventário das sondas por mês": em nov/2026 o total das duas sondas', nov);
+  conf(nov.length === 1 && nov[0].indexOf(f2(invEsp.o1 + invEsp.o2).replace('US$ ', '')) >= 0, '"Valor do inventário das sondas por mês": em nov/2026 o total das duas sondas (as contagens de novembro; a baixa da conclusão da dm06 é de dezembro)', nov);
   const out = await f.$$eval('.emp-card[data-emp="invmes"] .emp-mes', l => l.map(g => g.getAttribute('aria-label')).filter(a => /^out/.test(a)));
   conf(out.length === 1 && out[0].indexOf(f2(invEsp.dm2).replace('US$ ', '')) >= 0, 'em out/2026 só a sonda que já tinha contagem (28/10)', out);
   // comparar registros: inventário em cada registro

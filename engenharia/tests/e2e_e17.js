@@ -5,7 +5,7 @@
 // 3. cor das linhas de uma sonda no Gantt (clique no nome da sonda);
 // 4. receita e COGS (US$, valor cheio) de cada operação no Gantt, no Calendário e na Lista.
 // Uso: node tests/e2e_e17.js [EARL_Engenharia.html]
-const {abrir, mselOpcoes} = require('./harness');
+const {abrir, mselOpcoes, passarOtc} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const path = require('path');
 const ARQ = path.resolve(process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html'));
@@ -137,6 +137,7 @@ const corBarra = (p, id) => p.evaluate(i => { const b = document.querySelector('
   const qtd = await p.$$eval('.ec-cons-modal input.qty-input, .ec-cons-modal td input[type=number], .ec-cons-modal input[inputmode]', l => l.map(i => i.value).filter(Boolean).length);
   conf(qtd > 0, 'a tela do consumo já vem com as quantidades previstas', qtd);
   await p.click('.ec-cons-ok');
+  await passarOtc(p);
   await p.waitForSelector('.ec-cons-modal', {state: 'detached'});
   const j3 = await job(p, 'dm14');
   const somaPrev = (j3.ppuNeeds || []).reduce((a, n) => a + (Number(n.qty) || 0), 0), somaCons = (j3.ppuCons.linhas || []).reduce((a, n) => a + (Number(n.qty) || 0), 0);

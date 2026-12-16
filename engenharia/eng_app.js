@@ -67,6 +67,8 @@
         backup: q.backup,
         necessidade: q.necessidade,
         aBordo: q.aBordo,
+        aBordoInv: q.aBordoInv, // e36: o inventário antes de tirar o consumo das operações com handover enviado
+        reservado: q.reservado || 0,
         diferenca: q.diferenca,
         solicitado: sol,
         justificativa: sol < (Number(q.diferenca) || 0) - 0.0001 ? String(q.just || '').trim() : '',
@@ -154,6 +156,14 @@
         cont: !!p.cont
       })),
       comentarios: String(hd.comentarios || '').trim(),
+      dataBarco: hd.dataBarco || '', // e36: a data do barco do carregamento (grifada em amarelo no e-mail)
+      reservaOps: c.reserva ? c.reserva.ops.map(j => ({
+        id: j.id,
+        well: j.well || '',
+        titulo: engTitOp(j) || '',
+        tipo: tipoTxt(j) || j.tipoOp || '',
+        date: j.date || ''
+      })) : [],
       aBordoFonte: c.ab ? c.ab.fonte : '',
       engenheiro: nome,
       email: null
@@ -199,7 +209,7 @@
     // e34: handover com o consumo previsto (a conta em sequência: o backup de uma operação é o estoque da próxima)
     var temSeq = l => (l || []).some(q => q.consumo != null);
     var temCalc = l => (l || []).some(q => q.calc);
-    var ident = [['Cliente', rec.clienteName], ['Contrato', [rec.contratoLabel, rec.contratoNumero].filter(Boolean).join(' · ')], ['Sonda', [rec.sonda || '—', rec.offshore ? 'offshore' : 'onshore', rec.base].filter(Boolean).join(' · ')], ['Poço', o0.well || '—'], ['Operação', nomeOp(o0) || '—'], ['Data prevista', o0.date ? fmtD(o0.date) : '—'], ['Duração prevista', o0.dur ? o0.dur + (o0.dur === 1 ? ' dia' : ' dias') : ''], ['Sales Order (SO)', soOp(o0)], ['WBS', wbsOp(o0)], ['Nº VIDA', vidaDe(o0)], ['Contingência', hoOpCont(o0)], ['COGS a embarcar', temCogs((rec.quimicos || []).concat(rec.casing || [])) ? engUsdTxt(engR2(cogsSoma(rec.quimicos).usd + cogsSoma(rec.casing).usd)) + ' (químicas ' + engUsdTxt(cogsSoma(rec.quimicos).usd) + ' · casing ' + engUsdTxt(cogsSoma(rec.casing).usd) + ')' : ''], ['Versão do handover', String(rec.versao || 1)], ['Engenheiro responsável', rec.engenheiro || ''], ['Gerado em', fmtDH(quando)]];
+    var ident = [['Cliente', rec.clienteName], ['Contrato', [rec.contratoLabel, rec.contratoNumero].filter(Boolean).join(' · ')], ['Sonda', [rec.sonda || '—', rec.offshore ? 'offshore' : 'onshore', rec.base].filter(Boolean).join(' · ')], ['Poço', o0.well || '—'], ['Operação', nomeOp(o0) || '—'], ['Data prevista', o0.date ? fmtD(o0.date) : '—'], ['Duração prevista', o0.dur ? o0.dur + (o0.dur === 1 ? ' dia' : ' dias') : ''], ['Sales Order - Consignação', soOp(o0)], ['WBS', wbsOp(o0)], ['Nº VIDA', vidaDe(o0)], ['Contingência', hoOpCont(o0)], ['COGS a embarcar', temCogs((rec.quimicos || []).concat(rec.casing || [])) ? engUsdTxt(engR2(cogsSoma(rec.quimicos).usd + cogsSoma(rec.casing).usd)) + ' (químicas ' + engUsdTxt(cogsSoma(rec.quimicos).usd) + ' · casing ' + engUsdTxt(cogsSoma(rec.casing).usd) + ')' : ''], ['Versão do handover', String(rec.versao || 1)], ['Engenheiro responsável', rec.engenheiro || ''], ['Gerado em', fmtDH(quando)]];
     /* e10: as químicas sempre com a coluna "Saldo na sonda" (última contagem do Inventário das sondas, ou o DAR);
        o casing só quando houver saldo */
     var temBordo = (l, comLotes) => comLotes || (l || []).some(q => q.aBordo != null);
@@ -219,7 +229,7 @@
         if (temCen(l) || temPorOp(l)) r.push(Number(q.contQ) > 0 ? hoNum(q.contQ) : '–');
         r.push(hoNum(q.necessidade));
       }
-      if (temBordo(l, comLotes)) r.push(hoNum(q.aBordo));
+      if (temBordo(l, comLotes)) r.push(hoNum(q.aBordo) + (Number(q.reservado) > 0 && q.aBordoInv != null ? ' (inventário ' + hoNum(q.aBordoInv) + ' − ' + hoNum(q.reservado) + ' reservado)' : '')); // e36
       r.push(hoNum(q.solicitado));
       if (temCogs(l)) r.push(cogsTxt(q));
       r.push(q.embalagem ? q.embalagem.tipo + ' ' + fmtNum(q.embalagem.cap) + ' ' + (q.embalagem.uom || '') + (q.embalagem.n ? ' · ' + fmtNum(q.embalagem.n) + ' emb.' : '') : '—');
@@ -280,6 +290,7 @@
     add(`<div style="border-bottom:2px solid #CC0000;padding:0 0 5px;margin-bottom:10px"><span style="font-size:13px;font-weight:800;color:#CC0000;letter-spacing:.5px">HALLIBURTON</span><span style="font-size:12px;color:#8E979D"> | Cementing · Engenharia ${hEsc(regiao)}</span></div>`);
     add(`<div style="font-size:15px;font-weight:700;margin-bottom:2px;color:#2A2F30">Handover — ${hEsc(rec.sonda || '—')} — ${hEsc(opNome)}</div>`);
     add(`<div style="font-size:11.5px;color:#6B7280;margin-bottom:12px">SO ${hEsc(rec.salesOrder || '—')} · VIDA ${hEsc(vidaDe(o0))} · versão ${hEsc(rec.versao || 1)} · ${hEsc(fmtDH(quando))}</div>`);
+    add(engBarcoHtml(rec.dataBarco)); // e36: a data do barco, grifada em amarelo
     add(mailP('Prezados,<br>segue o handover da operação abaixo, com tudo o que a engenharia está solicitando para ela.' + ((rec.versao || 1) > 1 ? ' <b>Esta é a revisão ' + hEsc(rec.versao) + ' e substitui as versões anteriores.</b>' : '')));
     add(mailH2('1. Identificação'));
     add(kv(ident));
@@ -293,7 +304,7 @@
     add(quim.length ? tabMat(quim, true, 'químicas') : mailP('<span style="color:#8E979D">Nenhuma química prevista.</span>'));
     // e32/e33: o pior cenário de cada operação
     var notaCen = l => temSeq(l) ? ' Consumo total (pior cenário): em cada operação, o maior entre o firme + backup e a contingência (sem backup; com firme e contingência na mesma operação, o consumo previsto é o firme); numa sequência de operações, o que sobra de uma operação (o backup) é o estoque da próxima, então o consumo total é o maior valor de (consumo das operações anteriores + o pior cenário da operação).' + (temCogs(l) ? ' COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (US$).' : '') : temPorOp(l) ? ' Consumo total (pior cenário): em cada operação, o maior entre o firme com backup e a contingência (sem backup), somado operação a operação; a operação inteira em contingência entra como contingência.' + (temCogs(l) ? ' COGS a embarcar = A embarcar × COGS unitário do Banco de Dados (US$).' : '') : temCen(l) ? ' Contingência: o outro cenário do produto na operação, sem backup; a necessidade atende o maior cenário (o firme com backup ou a contingência).' : '';
-    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste.' + hEsc(notaCen(quim)) + ' Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.</span>'));
+    if (quim.length) add(mailP('<span style="font-size:11.5px;color:#6B7280">Backup padrão: ' + hEsc(fmtNum(rec.buQuim)) + '% no volume firme; linhas em contingência sem backup, salvo ajuste.' + hEsc(notaCen(quim)) + ' Saldo na sonda: ' + hEsc(rec.aBordoFonte || 'sem contagem de inventário desta sonda (—)') + '.' + hEsc(engHoRsvNota(rec)) + '</span>'));
     sec('Casing equipment (' + cas.length + ')');
     add(cas.length ? tabMat(cas, false, 'casing') : mailP('<span style="color:#8E979D">Nenhum item de casing previsto.</span>'));
     if (temCen(cas) || temPorOp(cas)) add(mailP('<span style="font-size:11.5px;color:#6B7280">' + hEsc(notaCen(cas).trim()) + '</span>'));
@@ -319,6 +330,7 @@
     add(`<div style="border-top:1px solid #E8EAEC;margin-top:16px;padding-top:6px;font-size:10.5px;color:#9CA3AF">Handover gerado pelo EARL Forecast em ${hEsc(fmtDH(quando))}.</div></div>`);
     var T = [];
     T.push(assunto, '');
+    if (rec.dataBarco) T.push('>>> DATA DO BARCO (CARREGAMENTO): ' + fmtD(rec.dataBarco) + ' <<<', ''); // e36
     T.push('Prezados,', 'segue o handover da operação abaixo, com tudo o que a engenharia está solicitando para ela.' + ((rec.versao || 1) > 1 ? ' Esta é a revisão ' + rec.versao + ' e substitui as versões anteriores.' : ''), '');
     T.push('1. IDENTIFICAÇÃO');
     ident.filter(r => r[1] != null && r[1] !== '').forEach(r => T.push('- ' + r[0] + ': ' + r[1]));
@@ -330,7 +342,7 @@
     var n2 = 1;
     var tt = t => ++n2 + '. ' + t.toUpperCase();
     if (varias) tl(tt('Operações incluídas'), ops.map(o => [o.well || '—', nomeOp(o), o.date ? fmtD(o.date) : '', 'SO ' + soOp(o), wbsOp(o) ? 'WBS ' + wbsOp(o) : '', 'VIDA ' + vidaDe(o)].filter(Boolean).join(' · ')));
-    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), Number(q.solicitado) > 0 && q.cogsEmbarcar != null ? 'COGS a embarcar ' + engUsdTxt(q.cogsEmbarcar) : '', (q.porOp ? 'firme ' : 'previsto ') + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', q.consumo != null ? 'consumo previsto ' + hoNum(q.consumo) : '', 'backup ' + hoNum(q.backup) + '%', q.porOp ? 'consumo total (pior cenário) ' + hoNum(q.necessidade) : '', q.calc ? 'como foi calculado: ' + q.calc : '', q.porOp ? 'por operação: ' + ops.map(o => opCab(o) + ' ' + qtdOp(q.porOp[o.id])).join('; ') : '', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
+    var txtMat = (q, comLotes) => [matNm(q.sap, q.produto), 'solicitado ' + hoNum(q.solicitado) + ' ' + (q.uom || ''), Number(q.solicitado) > 0 && q.cogsEmbarcar != null ? 'COGS a embarcar ' + engUsdTxt(q.cogsEmbarcar) : '', (q.porOp ? 'firme ' : 'previsto ') + hoNum(q.previsto), Number(q.contQ) > 0 ? 'contingência ' + hoNum(q.contQ) + ' (sem backup)' : '', q.consumo != null ? 'consumo previsto ' + hoNum(q.consumo) : '', 'backup ' + hoNum(q.backup) + '%', q.porOp ? 'consumo total (pior cenário) ' + hoNum(q.necessidade) : '', q.calc ? 'como foi calculado: ' + q.calc : '', q.porOp ? 'por operação: ' + ops.map(o => opCab(o) + ' ' + qtdOp(q.porOp[o.id])).join('; ') : '', q.aBordo != null ? 'saldo na sonda ' + hoNum(q.aBordo) + (Number(q.reservado) > 0 && q.aBordoInv != null ? ' (inventário ' + hoNum(q.aBordoInv) + ' − ' + hoNum(q.reservado) + ' reservado)' : '') : comLotes ? 'saldo na sonda —' : '', comLotes && (q.lotes || []).length ? 'lotes ' + q.lotes.map(x => (x.lote || 's/ lote') + ': ' + fmtNum(x.qty)).join(', ') : '', hoContTxt(q.cont, q.chance), q.justificativa ? 'abaixo da diferença: ' + q.justificativa : ''].filter(Boolean).join(' · ');
     tl(tt('Químicas'), quim.map(q => txtMat(q, true)));
     if (temCogs(quim)) T.push('- COGS total a embarcar (químicas): ' + engUsdTxt(cogsSoma(quim).usd));
     tl(tt('Casing equipment'), cas.map(q => txtMat(q, false)));
@@ -437,7 +449,7 @@
             handoverId: rec.id,
             hoEmailEm: agora,
             hoEmailVersao: rec.versao,
-            salesOrder: o.salesOrder || j.salesOrder || '', // e31: a SO e a WBS de cada operação
+            soConsig: o.salesOrder || j.soConsig || '', // e31/e36: a SO (de consignação) e a WBS de cada operação
             wbs: o.wbs != null ? o.wbs : j.wbs || '',
             vida: o.vida || j.vida || ''
           };
@@ -453,6 +465,8 @@
       return {
         ...d,
         handovers: hs,
+        hoRascunhos: hd.rascId ? (Array.isArray(d.hoRascunhos) ? d.hoRascunhos : []).filter(r => r.id !== hd.rascId) : d.hoRascunhos,
+        // e36: o rascunho salvo deste handover sai
         hoMail: {
           ...(d.hoMail || {}),
           emails: sel.lista,
@@ -554,7 +568,7 @@
       className: "modal-close",
       onClick: voltar,
       title: "Voltar aos itens"
-    }, "\xD7")), engH("div", {
+    }, "\xD7")), engHoBarcoBox(hd), engH("div", {
       className: "hm-sum"
     }, engH("div", {
       className: "hm-k"
@@ -681,7 +695,7 @@
     }, engH("button", {
       className: "btn-o",
       onClick: voltar
-    }, "← Voltar aos itens"), engH("button", {
+    }, "← Voltar aos itens"), engHoRascBotao(hd), engH("button", {
       className: "btn-r hm-gerar",
       disabled: falta.length > 0,
       onClick: () => gerarEmailHandover(hd, c, {

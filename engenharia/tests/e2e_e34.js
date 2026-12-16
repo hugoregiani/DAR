@@ -49,11 +49,11 @@ const foto = async (pg, nome) => { if (FOTOS) await pg.screenshot({path: path.jo
     const Q = q => ({sap: q.sap, name: q.nome, unit: q.unid});
     const C1 = {sap: c1.sap, name: c1.name, unit: c1.unit};
     d.plannedJobs = [
-      {...base, id: 'e34X1', well: 'X1-34', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', salesOrder: '460100341',
+      {...base, id: 'e34X1', well: 'X1-34', tipoOp: 'LWO', date: '2026-12-10', baselineDate: '2026-12-10', salesOrder: '460100341', soConsig: '460100341',
         chems: [{...Q(q1), qty: 50}, {...Q(q2), qty: 50}, {...Q(q2), qty: 80, cont: true}, {...Q(q3), qty: 50}], casingNeeds: [{...C1, qty: 2}], peopleNeeds: pe('2026-12-10')},
-      {...base, id: 'e34X2', well: 'X2-34', tipoOp: 'LWO', date: '2026-12-20', baselineDate: '2026-12-20', salesOrder: '460100342', contingencia: true, riscoRec: 40, risco: 60,
+      {...base, id: 'e34X2', well: 'X2-34', tipoOp: 'LWO', date: '2026-12-20', baselineDate: '2026-12-20', salesOrder: '460100342', soConsig: '460100342', contingencia: true, riscoRec: 40, risco: 60,
         chems: [{...Q(q1), qty: 80}, {...Q(q4), qty: 80}], casingNeeds: [{...C1, qty: 3}], peopleNeeds: pe('2026-12-20')},
-      {...base, id: 'e34X3', well: 'X3-34', tipoOp: 'LWO', date: '2026-12-25', baselineDate: '2026-12-25', salesOrder: '460100343',
+      {...base, id: 'e34X3', well: 'X3-34', tipoOp: 'LWO', date: '2026-12-25', baselineDate: '2026-12-25', salesOrder: '460100343', soConsig: '460100343',
         chems: [{...Q(q3), qty: 50}, {...Q(q4), qty: 50}], peopleNeeds: pe('2026-12-25')}
     ];
     d.invSondas = (d.invSondas || []).filter(c => c.rigId !== RIG);

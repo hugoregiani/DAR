@@ -93,7 +93,7 @@ const perto = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 0.011 : tol);
     const d = loadDB(), o = {q: {}, u: {}, cas: {}};
     const cg = s => { const q = d.quimicos.find(x => String(x.sap) === String(s)); return q ? q.usd : null; };
     d.plannedJobs.filter(j => j.status !== PJ_STATUS.CANC && j.contratoId && !(d.contratos.find(c => c.id === j.contratoId) || {}).archived).forEach(j => {
-      const real = !!j.ppuCons, data = real ? (j.ppuCons.data || j.date) : j.date;
+      const real = !!j.ppuCons, data = real ? (j.ppuCons.data || j.date) : (j.date ? pjEnd(j) : j.date); // e36: a prevista conta no último dia da operação
       if (!data || data.slice(0, 4) !== '2026') return;
       const m = data.slice(0, 7), fr = 1 - Math.min(100, Number(j.riscoRec) || 0) / 100;
       (real ? j.ppuCons.quim || [] : j.chems || []).forEach(x => {

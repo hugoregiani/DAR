@@ -723,3 +723,55 @@ input.ec-cogs-tot.manual{border-color:#CC0000;background:#FFF5F5;color:#961B24}
 .eng-rx-tab td:nth-child(2){white-space:nowrap}
 .eng-expsel-nome em.eng-rx-feito{font-style:normal;color:#1E6B34;font-weight:700}
 .eng-expsel-nome em.eng-rx-erro,.eng-expsel-nome em.eng-rx-semcb{font-style:normal;color:#8A5A00}
+/* e36 (16/12/2026): calendário — continuação da operação de vários dias */
+.eng-cal-cont{display:flex;align-items:center;gap:4px;font-size:9px;padding:1px 5px;border-radius:4px;margin-bottom:2px;cursor:pointer;opacity:.62;border-left:3px solid rgba(0,0,0,.25)}
+.eng-cal-cont span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.eng-cal-cont b{flex-shrink:0;font-weight:700}
+.eng-cal-cont:hover{opacity:.9}
+.eng-cal-dur{flex-shrink:0;font-size:8.5px;font-weight:700;background:rgba(0,0,0,.18);border-radius:3px;padding:0 3px}
+/* e36: janela da operação — SO de faturamento e de consignação, WBS e VIDA lado a lado */
+.g3.eng-g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g3.eng-g4{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.g3.eng-g4{grid-template-columns:1fr}}
+.eng-emb-dias{font-size:11px;font-weight:700;color:var(--ink-2,#43494E);background:var(--surface-2,#F3F4F5);border-radius:999px;padding:1px 8px;white-space:nowrap}
+/* e36: handover — rascunho, data do barco, saldo reservado, complemento */
+.eng-ho-barco{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:#FFFBD6;border:1px solid #E8D44D}
+.eng-ho-barco .lbl{margin:0;font-weight:700}
+.eng-ho-barco .ipt{width:auto}
+.eng-ho-rsv{font-size:10px;color:#8A5A00;white-space:nowrap;font-family:inherit}
+.eng-ho-rsv-aviso{font-size:12px;color:#6B4A00;background:#FFF4DC;border:1px solid #F0D79A;border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.eng-ho-rascs{margin:0 0 12px}
+.eng-ho-rasc-l.on td{background:#FFF8E1}
+.eng-hosel-comp{font-size:11px;color:#1E6B34;margin-top:3px}
+.eng-hosel-comp .btn-o{padding:1px 8px;font-size:11px}
+.eng-hocomp{width:min(1100px,96vw)}
+.eng-hocomp-ops{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.eng-hocomp-cands{display:flex;flex-direction:column;gap:6px}
+.eng-hocomp-cand{border:1px solid var(--line,#E2E5E7);border-radius:10px;padding:6px 10px;background:#fff}
+.eng-hocomp-cand.on{border-color:#2E7D32;background:#F3FAF3}
+.eng-hocomp-ids{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:6px}
+.eng-hocomp-ids label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--ink-2,#43494E)}
+.eng-hocomp-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.eng-hocomp-add .ipt{flex:1;min-width:240px}
+.eng-hocomp-somar{margin:8px 0}
+/* e36: baixa de materiais para a OTC */
+.eng-otc{width:min(1400px,97vw)}
+.eng-otc-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:6px 0 10px}
+.eng-otc-sec{margin:12px 0;border:1px solid var(--line,#E2E5E7);border-radius:12px;padding:10px 12px;background:#fff}
+.eng-otc-sec-bar{border-color:#C9A227}
+.eng-otc-sh{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.eng-otc-sh>b{font-size:13.5px;margin-right:auto}
+.eng-otc-sh label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--ink-2,#43494E);font-weight:600}
+.eng-otc-sh .ipt{width:180px}
+.eng-otc-tab td,.eng-otc-tab th{padding:4px 8px;vertical-align:middle}
+.eng-otc-st{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.eng-otc-st.ok{background:#2E7D32}
+.eng-otc-st.pend{background:#C62828}
+.eng-otc-pend-aviso{font-size:12px;color:#8E1B1B;background:#FDECEC;border:1px solid #F3B7B7;border-radius:10px;padding:8px 12px;margin:8px 0}
+/* e36: inventário — movimentações automáticas no histórico da sonda */
+.ei-hist-mov .ei-mov-t{font-weight:700}
+.ei-hist-consumo .ei-mov-t{color:#8E1B1B}
+.ei-hist-estorno .ei-mov-t{color:#1E6B34}
+.ei-mov-det{margin:2px 0 8px 12px;font-size:11.5px}
+.ei-mov-det td,.ei-mov-det th{padding:2px 8px}
+.eng-hocomp-op{min-width:230px}

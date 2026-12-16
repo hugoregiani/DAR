@@ -79,4 +79,12 @@ async function opcoesTopo(f, k) {
   await f.click('#tfPop [data-tfa="cancelar"]');
   return l;
 }
-module.exports = {abrir, exportarDados, baixarVarios, msel, mselEscolher, mselOpcoes, mselValor, filtroTopo, valorTopo, opcoesTopo};
+// e36: concluir a operação passa pela etapa "📤 Encaminhar Baixa para OTC" (o e-mail para a OTC conclui)
+const passarOtc = async (p, email) => {
+  await p.waitForSelector('.eng-otc');
+  if (!(await p.locator('.eng-otc-to:checked').count())) { await p.fill('.eng-otc-novo', email || 'otc@teste.com'); await p.click('.eng-otc-addto'); }
+  await p.click('.eng-otc-ok');
+  await p.waitForSelector('.eng-otc', {state: 'detached'});
+};
+
+module.exports = {passarOtc, abrir, exportarDados, baixarVarios, msel, mselEscolher, mselOpcoes, mselValor, filtroTopo, valorTopo, opcoesTopo};

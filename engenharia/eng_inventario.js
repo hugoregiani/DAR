@@ -1034,13 +1034,22 @@
         })
       }, 'Histórico (' + n + ')')), aberto && engH("div", {
         className: "ei-hist-l"
-      }, engInvDaSonda(r.id).map(h => engH("div", {
-        key: h.id,
-        className: "ei-hist-i"
-      }, engH("span", null, fmtD(h.data)), engH("span", null, (h.itens || []).length + ' prod.' + (h.por ? ' · ' + h.por : '')), engH("button", {
+      }, engInvDaSonda(r.id).map(h => engH(React.Fragment, {
+        key: h.id
+      }, engH("div", {
+        className: 'ei-hist-i' + (h.mov ? ' ei-hist-mov ei-hist-' + h.mov.tipo : '')
+      }, engH("span", null, fmtD(h.data)), engH("span", null, h.mov ? engH(React.Fragment, null, engH("b", {
+        className: "ei-mov-t"
+      }, engInvMovTxt(h)), ' · ' + (h.mov.itens || []).filter(x => !x.fora).length + ' produto(s)' + (h.por ? ' · ' + h.por : '')) : (h.itens || []).length + ' prod.' + (h.por ? ' · ' + h.por : '')), h.mov ? engH("button", {
+        className: "btn-o ei-mov-ver",
+        onClick: () => setEngInvMovAb(x => ({
+          ...x,
+          [h.id]: !x[h.id]
+        }))
+      }, engInvMovAb[h.id] ? 'Fechar' : 'Ver') : null, engH("button", {
         className: "btn-o",
         onClick: () => engInvAbrir(r.id, h)
-      }, "Abrir")))));
+      }, "Abrir")), engInvMovDet(h)))));
     })), comCont.length > 0 && engH(React.Fragment, null, engH("div", {
       className: "hm-sec ec-sec"
     }, 'Inventário atual — última contagem de cada sonda (' + linhas.length + ' produto(s))'), engH("div", {
@@ -1377,10 +1386,12 @@
             pr: 0,
             dr: 0,
             hr: 0,
+            hp: 0,
             cont: false,
             risco: 0
           };
           x.pp += engNum(n.qty) || 0;
+          x.hp = (x.hp || 0) + engPesPrev(o.j, n).hd; // e36: dias a bordo (duração + antes + depois)
           if (n.cont) {
             x.cont = true;
             x.risco = Math.max(x.risco, engRiscoItem(n));
@@ -1401,7 +1412,7 @@
           m.set(p.funcao, x);
         });
         if (!m.size) lin.push([...engExpColsOp(o), '(sem pessoal)', '', '', '', '', '', '', c ? engSerie(c.data || o.j.date) : '', '', '']);
-        m.forEach(x => lin.push([...engExpColsOp(o), x.f, x.pp, x.pp ? dur : '', x.pp * dur, c ? x.pr : '', c ? x.dr : '', c ? x.hr : '', c ? engSerie(c.data || o.j.date) : '', x.cont ? 'Sim' : 'Não', x.cont ? x.risco : 0]));
+        m.forEach(x => lin.push([...engExpColsOp(o), x.f, x.pp, x.pp ? engR2((x.hp || x.pp * dur) / x.pp) : '', x.hp || x.pp * dur, c ? x.pr : '', c ? x.dr : '', c ? x.hr : '', c ? engSerie(c.data || o.j.date) : '', x.cont ? 'Sim' : 'Não', x.cont ? x.risco : 0]));
       });
       larg = [24, 14, 10, 20, 16, 30, 12, 9, 11, 11, 9, 12, 14, 16, 34, 10, 10, 12, 10, 10, 12, 12, 12, 12];
     }

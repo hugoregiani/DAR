@@ -7,7 +7,7 @@
 // 4) "⚖ Divergências" da operação concluída (previsto × consumido);
 // 5) aba "Gráficos" dos Indicadores: barras horizontais, 2 colunas (2 em cima, 2 embaixo) e o "perto de acabar" embaixo.
 // Uso: node tests/e2e_e28.js [EARL_Engenharia.html]
-const {abrir} = require('./harness');
+const {abrir, passarOtc} = require('./harness');
 const {montar} = require('../walkthrough/demo');
 const path = require('path');
 const ARQ = path.resolve(process.argv[2] || path.join(__dirname, '..', 'EARL_Engenharia.html'));
@@ -167,6 +167,7 @@ const job = (p, id) => p.evaluate(i => loadDB().plannedJobs.find(j => j.id === i
   await p.waitForSelector('.ec-cons-modal');
   conf(await p.inputValue('.ec-cons-obs') === 'Perda de circulação: mais HALAD-344 e barita.' && await p.inputValue('.ec-mat-quim tbody tr:first-child .ec-q-quim') === '350' && await p.locator('.ec-mat-quim tbody tr', {hasText: ref.bar.sap}).count() === 1 && await p.locator('.ec-cons-modal .eng-rasc-banner').count() === 1, 'reabre do jeito que ficou (quantidades, produto acrescentado e comentários)');
   await p.click('.ec-cons-ok');
+  await passarOtc(p);
   await p.waitForTimeout(500);
   j6 = await job(p, 'dm06');
   conf(j6.ppuCons && j6.concluida && !j6.concRasc && j6.ppuCons.obs === 'Perda de circulação: mais HALAD-344 e barita.', 'concluída: os comentários ficam no consumo e o rascunho sai', {obs: j6.ppuCons && j6.ppuCons.obs, rasc: !!j6.concRasc});

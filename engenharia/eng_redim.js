@@ -8,7 +8,12 @@
    mover o box de posição e somente feche o box com o clique em algum dos botões, não feche o box se o clique acontecer
    fora da zona do box". Arrastar pelo título (a faixa de cima da janela: .modal-title, .eng-mh, o h3 do Gerencial…)
    leva a janela para outro lugar (o título não sai da tela); duplo clique no título volta ao lugar e ao tamanho
-   normais. O clique no fundo escuro, fora da janela, não chega mais ao app: nenhuma janela fecha por clique fora. */
+   normais. O clique no fundo escuro, fora da janela, não chega mais ao app: nenhuma janela fecha por clique fora.
+   e36 (pedido do Hugo, 16/12/2026): "em todos os box que forem abertos, sempre abra o box de maneira que abranja,
+   horizontalmente, todas as informações disponíveis, assim o usuário não precisa alargar os boxes com o cursor toda
+   vez". A janela que ninguém moveu nem redimensionou cresce na largura até caber o que está dentro dela (tabelas
+   com rolagem para o lado, a própria janela), no máximo a largura da tela menos 24 px. Só cresce (não fica
+   encolhendo e crescendo); o duplo clique no título volta a ela. */
 (function () {
   if (window.__engRedim) return;
   window.__engRedim = 1;
@@ -108,9 +113,64 @@
     if (r.width < window.innerWidth * 0.9 || r.height < window.innerHeight * 0.9) return false;
     return !!f.querySelector(SEL);
   };
+  // e36: a largura que cabe tudo (a janela e as áreas com rolagem para o lado dentro dela)
+  var ROLA = '.tbl-scroll, .tw, .tw15, .ctblwrap, .mx-wrap, .ec-itens-wrap, .ei-mat-wrap, .ec-qp-wrap, .eng-mb, .sd-dec';
+  var MARGEM = 24;
+  var MINF = 6; // sobra pequena (borda, itálico) não é falta de largura
+  var medeFalta = function (m) {
+    var falta = Math.max(0, m.scrollWidth - m.clientWidth);
+    var l = m.querySelectorAll(ROLA);
+    for (var i = 0; i < l.length && i < 80; i++) {
+      var el = l[i];
+      if (!el.clientWidth) continue;
+      var f = el.scrollWidth - el.clientWidth;
+      if (f > falta) falta = f;
+    }
+    return falta;
+  };
+  var ajustar1 = function (m) {
+    var r = m.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    var maxW = window.innerWidth - MARGEM;
+    if (r.width >= maxW - 1) return false;
+    var falta = medeFalta(m);
+    if (falta <= MINF) return false;
+    var trava = Number(m.getAttribute('data-engaw-t')) || 0;
+    if (trava && falta <= trava + 1) return false; // crescer já não resolveu essa sobra
+    var w = Math.min(maxW, Math.ceil(r.width + falta + 2));
+    if (w <= r.width + 1) return false;
+    var st = m.style, aW = st.getPropertyValue('width'), aWp = st.getPropertyPriority('width'),
+      aM = st.getPropertyValue('max-width'), aMp = st.getPropertyPriority('max-width'), aAw = m.getAttribute('data-engaw');
+    st.setProperty('width', w + 'px', 'important');
+    st.setProperty('max-width', 'calc(100vw - ' + MARGEM + 'px)', 'important');
+    if (medeFalta(m) >= falta - 1) { // a sobra não diminuiu (o que passa da borda anda junto): volta como estava
+      if (aW) st.setProperty('width', aW, aWp); else st.removeProperty('width');
+      if (aM) st.setProperty('max-width', aM, aMp); else st.removeProperty('max-width');
+      if (aAw) m.setAttribute('data-engaw', aAw); else m.removeAttribute('data-engaw');
+      m.setAttribute('data-engaw-t', String(falta));
+      return false;
+    }
+    m.setAttribute('data-engaw', String(w));
+    return true;
+  };
+  var ajustar = function (m) {
+    if (!m || m.hasAttribute('data-engrz') || !m.isConnected) return;
+    // as tabelas se rearrumam com a largura nova: mede de novo até caber (no máximo 4 vezes)
+    for (var it = 0; it < 4 && ajustar1(m); it++);
+  };
+  var ajustarTodas = function () {
+    for (var k = 0; k < VIVAS.length; k++) {
+      var l = VIVAS[k];
+      for (var i = 0; i < l.length; i++) ajustar(l[i]);
+    }
+  };
+  window.engRedimAjustar = ajustarTodas;
   var soltar = function (m) {
     ['position', 'margin', 'max-width', 'max-height', 'min-width', 'min-height', 'left', 'top', 'width', 'height', 'box-sizing'].forEach(function (k) { m.style.removeProperty(k); });
     m.removeAttribute('data-engrz');
+    m.removeAttribute('data-engaw');
+    m.removeAttribute('data-engaw-t');
+    ajustar(m); // e36: volta à largura que cabe tudo
   };
   window.addEventListener('pointermove', function (e) {
     if (arr) {
@@ -242,9 +302,11 @@
     alca.style.top = Math.round(achou.bottom - 14 - em) + 'px';
     return true;
   };
+  var quadros = 0;
   var laco = function () {
     var tem = VIVAS.some(function (l) { return l.length > 0; });
     if (!tem) { rodando = false; if (alca) alca.style.display = 'none'; return; }
+    if (quadros++ % 6 === 0) ajustarTodas(); // e36: a cada 6 quadros (~0,1 s)
     poeAlca();
     requestAnimationFrame(laco);
   };

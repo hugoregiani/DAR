@@ -87,7 +87,8 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await fld(page, 'Data prevista').locator('input').fill('2026-11-10');
   await fld(page, 'Tipo de operação').locator('select').selectOption({label: 'Cimentação primária'});
   await fld(page, 'Revestimento').locator('select').selectOption({label: '9 5/8"'});
-  await fld(page, 'Sales Order').locator('input').fill('460123456');
+  await fld(page, 'Sales Order - Faturamento').locator('input').fill('460123456');
+  await fld(page, 'Sales Order - Consignação').locator('input').fill('460123456'); // e36: a SO do handover
   await fld(page, 'Nº VIDA').locator('input').fill('123456');
   await escolher(page, 'Itens PPU', '', [1, 3]);
   await escolher(page, 'Químicas', 'HALAD-344', [300]);
@@ -246,7 +247,8 @@ const fld = (page, rot) => page.locator('.eng-modal .fld').filter({has: page.loc
   await fld(page, 'Poço').locator('input').fill('7-CP-10-BA');
   await fld(page, 'Data prevista').locator('input').fill('2026-11-12');
   await fld(page, 'Tipo de operação').locator('select').selectOption({label: 'Bombeio'});
-  await fld(page, 'Sales Order').locator('input').fill('460987654');
+  await fld(page, 'Sales Order - Faturamento').locator('input').fill('460987654');
+  await fld(page, 'Sales Order - Consignação').locator('input').fill('460987654'); // e36: a SO do handover
   await escolher(page, 'Pessoal', '', [1]);
   await handoverPelaBarra(page, /SPT-TESTE/, '7-CP-10-BA');
   await page.click('button:has-text("Continuar →")');

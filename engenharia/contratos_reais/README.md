@@ -116,8 +116,8 @@ python3 <skill xlsx>/scripts/recalc.py <saída.xlsx> 90
   Indicadores (`engGerDados().pacote`) cada operação dos contratos dos arquivos. Para cada item PPU: parte com preço
   em US$ = qtd × preço US$; parte com preço em R$ = valor em US$ do item − a parte em US$ (= R$ ÷ câmbio do mês);
   itens `AJ+`/`AJ−` à parte. A receita é a **esperada**, igual à dos Indicadores: prevista × (1 − risco da linha) ×
-  (1 − risco da operação); realizada × (1 − risco da operação); mês = data do serviço (realizada) ou data planejada
-  (prevista); canceladas não entram. Confere que as partes somam a receita de cada operação.
+  (1 − risco da operação); realizada × (1 − risco da operação); mês = data do serviço (realizada) ou último dia da
+  operação (prevista; desde a e36, o `fim` do pacote; os .json de antes usam a data planejada); canceladas não entram. Confere que as partes somam a receita de cada operação.
 - **montar_xlsx.py:** abas "Receita por mês" (cada contrato: "Cobrança em US$", "Cobrança em R$ (em US$)", "Ajuste
   para o valor da planilha" quando o contrato tem AJ, e o total; totais por grupo, total geral, "% cobrado em R$";
   todas as células são SUMIFS da aba Operações), "Resumo mensal" (por mês e por ano, com o gráfico US$ × R$),

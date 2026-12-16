@@ -70,7 +70,7 @@ function estatico(arq, completo) {
   for (const aba of ['Calendário', 'Lista', 'Consumo e receita', 'Inventário das sondas', 'Lista']) { if (aba === 'Consumo e receita') await p.evaluate(() => window.engPlanView('rec')); else await p.locator('.db-tab', {hasText: aba}).first().click(); /* e18: a tela não tem mais a pílula */ await p.waitForTimeout(400); }
   const t = p.locator('.eng-lista-todas'); if (await t.count()) await t.click();
   await p.locator('table.db-table tbody tr', {hasText: '7-ABL-40-RJS'}).first().locator('button', {hasText: 'Handover'}).click();
-  const cont = p.locator('button:has-text("Continuar →")'); for (let i = 0; i < 4 && !(await p.locator('.ho-modal').count()); i++) { await p.waitForTimeout(400); if (await cont.count()) await cont.first().click(); } // e30: operações → SO/WBS/VIDA → itens
+  const cont = p.locator('button:has-text("Continuar →")'); for (let i = 0; i < 4 && !(await p.locator('.ho-modal').count()); i++) { await p.waitForTimeout(400); for (const so of await p.locator('.eng-hoid-so').all()) if (!(await so.inputValue())) await so.fill('460100104'); /* e36: a SO de consignação */ if (await cont.count()) await cont.first().click(); } // e30: operações → SO/WBS/VIDA → itens
   await p.waitForSelector('.ho-modal');
   await p.locator('.ho-modal button', {hasText: 'Continuar para o e-mail'}).click();
   await p.waitForSelector('.hm-modal');

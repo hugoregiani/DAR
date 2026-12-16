@@ -1472,7 +1472,8 @@
     if (rs) {
       setEngCons({
         pjId: pj.id,
-        data: rs.data || pj.date || todayStr(),
+        data: rs.data || engFimOp(pj) || todayStr(),
+        otc: rs.otc || null,
         linhas: (rs.linhas || []).map(l => ({
           ...l
         })),
@@ -1531,11 +1532,12 @@
     })) : engUniq(pj.peopleNeeds, n => n.funcao).map(n => ({
       funcao: n.funcao,
       pessoas: ini(pPe[n.funcao]),
-      dias: concluir ? engNumTxt(Number(pj.durationDays) || 1) : ''
+      // e36: dias a bordo de cada pessoa (duração + antes + depois)
+      dias: concluir ? engNumTxt(engPesPrevFuncao(pj, n.funcao).dias || Number(pj.durationDays) || 1) : ''
     }));
     setEngCons({
       pjId: pj.id,
-      data: c.data || pj.date || todayStr(),
+      data: c.data || (concluir ? engFimOp(pj) : pj.date) || todayStr(),
       linhas,
       quim: mat(c.quim, pj.chems, pQ),
       cas: mat(c.cas, pj.casingNeeds, pC),
@@ -1687,36 +1689,50 @@
       pes: x.pes.map(p => ({
         ...p,
         pessoas: engNum(p.pessoas) == null && prevP[p.funcao] ? engNumTxt(prevP[p.funcao]) : p.pessoas,
-        dias: engNum(p.dias) == null ? engNumTxt(dur) : p.dias
+        dias: engNum(p.dias) == null ? engNumTxt(engPesPrevFuncao(pj, p.funcao).dias || dur) : p.dias
       }))
     }));
     var fechar = () => setEngCons(null);
     var resumo = reg => [reg.linhas.length + ' item(ns) PPU', fmtBRL(tB), fmtUSD(tU), reg.quim.length ? reg.quim.length + ' química(s)' : '', reg.cas.length ? reg.cas.length + ' casing' : '', reg.pes.length ? fmtNum(tHD) + ' homem-dia' : '', 'serviço em ' + fmtD(reg.data)].filter(Boolean).join(' · ');
-    var gravar = reg => {
-      updateDB(d => ({
-        ...d,
-        plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? engSemRasc(engComConclusao({
-          ...j,
-          ppuCons: reg
-        }, reg, engCons.concluir), reg) : j), [pj.id], logE(reg && engCons.concluir ? 'Operação concluída (consumo confirmado)' : reg ? pj.ppuCons ? 'Consumo da operação alterado' : 'Consumo da operação lançado' : 'Consumo da operação apagado', {
-          detalhe: reg ? resumo(reg) : ''
-        }))
-      }), {
+    // e36: otcRec = a baixa encaminhada para a OTC (conclusão); ao concluir, o consumo sai do inventário da sonda e,
+    // ao apagar o consumo, a baixa é estornada
+    var gravar = (reg, otcRec) => {
+      var conc = !!(reg && engCons.concluir);
+      var infoInv = conc ? engInvBaixaDb(db, pj, reg, (otcRec && otcRec.envio && otcRec.envio.por) || currentUser() || '').info : null;
+      updateDB(d0 => {
+        var d = conc ? engInvBaixaDb(d0, pj, reg, (otcRec && otcRec.envio && otcRec.envio.por) || currentUser() || '').d : !reg ? engInvEstornoDb(d0, pj.id, currentUser() || '') : d0;
+        if (otcRec) d = engOtcSalvarCfg({
+          ...d,
+          otcMail: {
+            ...(d.otcMail || {}),
+            ...otcRec.mail
+          }
+        }, otcRec);
+        return {
+          ...d,
+          plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? engOtcAplicar(engSemRasc(engComConclusao({
+            ...j,
+            ppuCons: reg
+          }, reg, engCons.concluir), reg), otcRec) : j), [pj.id], logE(conc ? otcRec ? 'Operação concluída — baixa encaminhada para a OTC (e-mail .eml)' : 'Operação concluída (consumo confirmado)' : reg ? pj.ppuCons ? 'Consumo da operação alterado' : 'Consumo da operação lançado' : 'Consumo da operação apagado', {
+            detalhe: reg ? resumo(reg) + (otcRec ? ' · OTC para: ' + otcRec.envio.para.join(', ') : '') + engInvBaixaMsg(infoInv) : ''
+          }))
+        };
+      }, {
         kind: 'Consumo',
         action: reg ? pj.ppuCons ? 'Alteração' : 'Inclusão' : 'Exclusão',
         name: (rigFmt(rig) || '—') + ' — ' + (pj.well || tipoTxt(pj) || ''),
         user: currentUser() || '—',
         detail: reg ? resumo(reg) : ''
       });
-      setPlanDraft(x => x && x.id === pj.id ? engSemRasc(engComConclusao({
+      setPlanDraft(x => x && x.id === pj.id ? engOtcAplicar(engSemRasc(engComConclusao({
         ...x,
         ppuCons: reg
-      }, reg, engCons.concluir), reg) : x);
+      }, reg, engCons.concluir), reg), otcRec) : x);
       setEngCons(null);
-      setOkMsg(reg && engCons.concluir ? 'Operação concluída ✓ — ' + fmtUSD(tU) : reg ? 'Consumo salvo ✓ — ' + fmtBRL(tB) + ' · ' + fmtUSD(tU) : 'Consumo apagado ✓');
-      setTimeout(() => setOkMsg(''), 4000);
+      setOkMsg(conc ? 'Operação concluída ✓ — ' + fmtUSD(tU) + (otcRec ? ' · e-mail da baixa para a OTC gerado (.eml)' : '') + engInvBaixaMsg(infoInv) : reg ? 'Consumo salvo ✓ — ' + fmtBRL(tB) + ' · ' + fmtUSD(tU) : 'Consumo apagado ✓');
+      setTimeout(() => setOkMsg(''), conc ? 7000 : 4000);
     };
-    var salvar = () => {
+    var montarReg = () => {
       var linhas = rows.filter(r => r.q > 0).map(r => ({
         ref: r.l.ref,
         desc: r.it.desc || '',
@@ -1751,8 +1767,9 @@
       };
       var obs = String(engCons.obs || '').trim();
       if (obs) reg.obs = obs; // e28: comentários da conclusão / do consumo
-      gravar(linhas.length || reg.quim.length || reg.cas.length || pes.length || obs || engCons.concluir ? reg : null);
+      return linhas.length || reg.quim.length || reg.cas.length || pes.length || obs || engCons.concluir ? reg : null;
     };
+    var salvar = () => gravar(montarReg());
     // e28: salvar o que foi lançado na conclusão para terminar depois (a operação continua prevista)
     var salvarRasc = () => {
       var rs = {
@@ -1784,6 +1801,7 @@
         em: new Date().toISOString(),
         por: (db.hoMail || {}).nome || currentUser() || ''
       };
+      if (engCons.otc) rs.otc = engCons.otc; // e36: o que já foi preenchido na baixa para a OTC
       updateDB(d => ({
         ...d,
         plannedJobs: comLog((d.plannedJobs || []).map(j => j.id === pj.id ? {
@@ -1942,6 +1960,18 @@
       }, 'Nada encontrado no Banco de Dados com “' + bq.trim() + '”.'))));
     };
     var funcoesLivres = [...FUNCOES_EQUIPE, ...Object.keys(prevP)].filter((f, i, a) => a.indexOf(f) === i && !engCons.pes.some(p => p.funcao === f));
+    // e36: "📤 Encaminhar Baixa para OTC" — a etapa seguinte da conclusão (eng_e36.js)
+    if (engCons.concluir && engCons.passo === 'otc' && ct) return renderEngOtc({
+      pj,
+      rig,
+      ct,
+      data,
+      rows,
+      cIdx,
+      fechar,
+      salvarRasc,
+      concluirOtc: otcRec => gravar(montarReg(), otcRec)
+    });
     return engH("div", {
       className: "overlay",
       style: {
@@ -1962,7 +1992,7 @@
       className: "eng-rasc-banner"
     }, engH("b", null, "\uD83D\uDCDD Rascunho"), engH("span", null, 'Continuando a conclusão salva' + (pj.concRasc && pj.concRasc.em ? ' em ' + fmtDH(pj.concRasc.em) + (pj.concRasc.por ? ' por ' + pj.concRasc.por : '') : '') + '.')), engCons.concluir && engH("div", {
       className: "ec-conc-nota"
-    }, "Confira o que foi usado na opera\xE7\xE3o (j\xE1 vem com o previsto) e clique em \u201C\u2713 Concluir opera\xE7\xE3o\u201D. A receita e o COGS passam a ser realizados."), !ct ? engH("div", {
+    }, "Confira o que foi usado na opera\xE7\xE3o (j\xE1 vem com o previsto) e clique em \u201C\uD83D\uDCE4 Encaminhar Baixa para OTC\u201D: na pr\xF3xima etapa v\xEAm a Sales Order de faturamento, a VIDA, as WBS e o saldo SAP, e o e-mail para a OTC. Ao concluir, a receita e o COGS passam a ser realizados (no m\xEAs da data de conclus\xE3o) e o consumo sai do invent\xE1rio da sonda."), !ct ? engH("div", {
       className: "ec-aviso"
     }, "Esta opera\xE7\xE3o n\xE3o est\xE1 ligada a um contrato — abra a opera\xE7\xE3o e escolha o contrato.") : engH(React.Fragment, null, engH("div", {
       className: "ec-bar"
@@ -1973,8 +2003,9 @@
       }
     }, engH("label", {
       className: "lbl"
-    }, "Data do servi\xE7o *"), engH("input", {
+    }, engCons.concluir ? 'Data de conclus\xE3o *' : "Data do servi\xE7o *"), engH("input", {
       className: "ipt ec-cons-data",
+      title: "Receita e COGS contam no m\xEAs desta data",
       type: "date",
       value: engCons.data || '',
       onChange: e => {
@@ -2159,8 +2190,13 @@
     }, "\uD83D\uDCBE Salvar e concluir depois"), engH("button", {
       className: "btn-r ec-cons-ok",
       disabled: !ct || !engCons.data,
-      onClick: salvar
-    }, engCons.concluir ? '\u2713 Concluir opera\xE7\xE3o' + (nTot ? ' (' + nTot + ' linha(s))' : '') : nTot ? 'Salvar consumo (' + nTot + ' linha(s))' : 'Salvar consumo'))));
+      title: engCons.concluir ? 'Próxima etapa: Sales Order de faturamento, VIDA, WBS, saldo SAP e o e-mail da baixa para a OTC' : undefined,
+      onClick: engCons.concluir ? () => setEngCons(x => x ? {
+        ...x,
+        passo: 'otc',
+        otc: x.otc || engOtcIni(pj)
+      } : x) : salvar
+    }, engCons.concluir ? '\uD83D\uDCE4 Encaminhar Baixa para OTC \u2192' + (nTot ? ' (' + nTot + ' linha(s))' : '') : nTot ? 'Salvar consumo (' + nTot + ' linha(s))' : 'Salvar consumo'))));
   };
 
   /* ---------------- aba "Consumo e receita" ---------------- */
@@ -3065,11 +3101,13 @@
         pc = mat(engMatCogs(j.casingNeeds), true),
         rq = c ? mat(c.quim) : [],
         rc = c ? mat(c.cas) : [];
+      // e36: a prevista conta no mês da conclusão (o último dia da operação): preço e câmbio dessa data
+      var dPrev = engFimOp(j) || j.date;
       var ppuP = (j.ppuNeeds || []).filter(n => n && n.ref).map(n => {
         var q = engNum(n.qty) || 0;
-        var p = ctPreco(ct, n.ref, j.date);
-        var u = engUsdLinha(q, p, j.date),
-          cb = cbDe(p, j.date);
+        var p = ctPreco(ct, n.ref, dPrev);
+        var u = engUsdLinha(q, p, dPrev),
+          cb = cbDe(p, dPrev);
         var o = {
           ref: n.ref,
           desc: n.desc || '',
@@ -3096,9 +3134,12 @@
         tipo: tipoTxt(j) || j.tipoOp || '',
         revestimento: j.casing || '',
         data: j.date || '',
+        fim: j.date ? engFimOp(j) : '',
+        // e36: último dia da operação (a receita e o COGS da prevista contam neste mês)
         duracao: dur,
         status: c ? 'consumo' : h ? 'handover' : 'planejada',
         so: j.salesOrder || '',
+        soConsig: j.soConsig || '',
         wbs: j.wbs || '',
         vida: j.vida || '',
         contingencia: !!j.contingencia,
@@ -3119,12 +3160,16 @@
           cogs: somaCogs(pq.concat(pc)),
           quimicas: pq,
           casing: pc,
-          pessoal: (j.peopleNeeds || []).filter(n => n && n.funcao).map(n => ({
-            funcao: n.funcao,
-            pessoas: engNum(n.qty) || 0,
-            dias: dur,
-            hd: (engNum(n.qty) || 0) * dur
-          })),
+          // e36: dias a bordo de cada pessoa = duração + dias antes + dias depois (offshore)
+          pessoal: (j.peopleNeeds || []).filter(n => n && n.funcao).map(n => {
+            var v = engPesPrev(j, n);
+            return {
+              funcao: n.funcao,
+              pessoas: v.pessoas,
+              dias: v.dias,
+              hd: v.hd
+            };
+          }),
           equipamentos: (j.equipNeeds || []).filter(n => Number(n.qty) > 0).map(n => ({
             tipo: subtypeLabel(n.subtypeId),
             qtd: Number(n.qty) || 0

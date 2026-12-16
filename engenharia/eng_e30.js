@@ -77,7 +77,8 @@
   /* e31 (correção pedida pelo Hugo, 04/12/2026): "as informações de SO, WBS e VIDA são individuais por operação".
      Como já era a VIDA (hd.vida = da operação principal, hd.pjId; hd.vidas = das outras), a SO fica em hd.so/hd.sos e a
      WBS em hd.wbs/hd.wbss. Sem valor no rascunho, vale o que a própria operação já tem. */
-  var hoSoDe = (hd, j) => j.id === hd.pjId ? hd.so || '' : (hd.sos || {})[j.id] != null ? hd.sos[j.id] : soLimpa(j.salesOrder || '');
+  // e36: a SO do handover (e da baixa de materiais) é a SALES ORDER - CONSIGNAÇÃO da operação (soConsig)
+  var hoSoDe = (hd, j) => j.id === hd.pjId ? hd.so || '' : (hd.sos || {})[j.id] != null ? hd.sos[j.id] : soLimpa(j.soConsig || '');
   var hoWbsDe = (hd, j) => j.id === hd.pjId ? hd.wbs || '' : (hd.wbss || {})[j.id] != null ? hd.wbss[j.id] : String(j.wbs || '').trim();
   // os três campos das operações marcadas, com p0 como principal, sem perder o que já foi digitado (ao voltar e mudar a seleção)
   var engHoCampos = (x, ops, p0) => {
@@ -93,7 +94,7 @@
       };
     };
     return {
-      ...mapa('so', 'sos', j => soLimpa(j.salesOrder || '')),
+      ...mapa('so', 'sos', j => soLimpa(j.soConsig || '')),
       ...mapa('wbs', 'wbss', j => String(j.wbs || '').trim()),
       ...mapa('vida', 'vidas', j => vidaLimpa(j.vida || ''))
     };
@@ -101,7 +102,7 @@
   // revisão de um handover enviado: a SO e a WBS da operação (antes da e31 o handover tinha uma SO só)
   var engHoSoIni = (ex, pj) => {
     var o = (ex && ex.operacoes || []).find(x => x.id === pj.id) || {};
-    var v = soLimpa(pj.salesOrder || o.salesOrder || '');
+    var v = soLimpa(pj.soConsig || o.salesOrder || ''); // e36: a SO de consignação (o handover enviado guarda a dele)
     return v || (soValida(soLimpa(ex && ex.salesOrder || '')) ? soLimpa(ex.salesOrder) : '');
   };
   var engHoWbsIni = (ex, pj) => {
@@ -154,7 +155,7 @@
     var todasVis = marcar => set({
       opIds: marcar ? [...new Set([...sel, ...livres.map(j => j.id)])] : sel.filter(id => !livres.some(j => j.id === id))
     });
-    var envs = rig ? (db.handovers || []).filter(h => h && h.status === 'email' && !h.adicional && h.rigId === rig.id && (!ctSel || h.contratoId === ctSel.id || pjDoContrato({
+    var envs = rig ? (db.handovers || []).filter(h => h && h.status === 'email' && !h.adicional && !h.complemento && h.rigId === rig.id && (!ctSel || h.contratoId === ctSel.id || pjDoContrato({
       contratoLabel: h.contratoLabel
     }, ctSel))).sort((a, b) => String(b.email && b.email.em || b.atualizadoEm || '').localeCompare(String(a.email && a.email.em || a.atualizadoEm || ''))) : [];
     var continuar = () => {
@@ -201,7 +202,7 @@
       style: {
         marginTop: 0
       }
-    }, "Escolha a ", engH("b", null, "sonda"), " e marque as ", engH("b", null, "opera\xE7\xF5es"), " que v\xE3o neste embarque (uma ou v\xE1rias, de um m\xEAs ou de v\xE1rios). A pr\xE9via mostra o que cada opera\xE7\xE3o consome, o backup, o que j\xE1 est\xE1 a bordo e o que precisa embarcar. Depois: Sales Order, WBS e VIDA, os itens (backup, solicitado, lotes) e o e-mail (.eml)."), engH("div", {
+    }, "Escolha a ", engH("b", null, "sonda"), " e marque as ", engH("b", null, "opera\xE7\xF5es"), " que v\xE3o neste embarque (uma ou v\xE1rias, de um m\xEAs ou de v\xE1rios). A pr\xE9via mostra o que cada opera\xE7\xE3o consome, o backup, o que j\xE1 est\xE1 a bordo e o que precisa embarcar. Depois: Sales Order, WBS e VIDA, os itens (backup, solicitado, lotes) e o e-mail (.eml)."), engHoRascSec(hd), engH("div", {
       className: "eng-hosel-top"
     }, engH("div", {
       className: "fld"
@@ -292,12 +293,20 @@
       className: "tbl-scroll"
     }, engH("table", {
       className: "db-table eng-hosel-env"
-    }, engH("thead", null, engH("tr", null, engH("th", null, "Enviado em"), engH("th", null, "Vers\xE3o"), engH("th", null, "Opera\xE7\xF5es"), engH("th", null, "SO"), engH("th", null, "Para"), engH("th", null))), engH("tbody", null, envs.map(h => {
+    }, engH("thead", null, engH("tr", null, engH("th", null, "Enviado em"), engH("th", null, "Vers\xE3o"), engH("th", null, "Opera\xE7\xF5es"), engH("th", null, "SO - Consigna\xE7\xE3o"), engH("th", null, "Para"), engH("th", null))), engH("tbody", null, envs.map(h => {
       var pj0 = (db.plannedJobs || []).find(j => j.id === (h.opIds || [])[0]);
       var e = h.email || {};
       return engH("tr", {
         key: h.id
-      }, engH("td", null, fmtDH(e.em || h.atualizadoEm)), engH("td", null, 'v' + (h.versao || 1)), engH("td", null, (h.operacoes || []).map(o => (o.date ? fmtD(o.date) + ' ' : '') + (o.well || o.tipoOp || '—')).join(', ')), engH("td", {
+      }, engH("td", null, fmtDH(e.em || h.atualizadoEm)), engH("td", null, 'v' + (h.versao || 1)), engH("td", null, (h.operacoes || []).map(o => (o.date ? fmtD(o.date) + ' ' : '') + (o.well || o.tipoOp || '—')).join(', '), engHoCompsDe(h.id).map(cp => engH("div", {
+        key: cp.id,
+        className: "eng-hosel-comp"
+      }, '＋ Complemento ' + (cp.n || 1) + ' · ' + fmtDH(cp.email && cp.email.em || cp.criadoEm) + ' · ' + (cp.itens || []).length + ' material(is)' + ((cp.opsNovas || []).length ? ' · ' + cp.opsNovas.length + ' operação(ões) nova(s)' : '') + ' ', engH("button", {
+        type: "button",
+        className: "btn-o eng-hosel-comp-eml",
+        title: 'Baixar de novo o e-mail do complemento — justificativa: ' + (cp.justificativa || ''),
+        onClick: () => engHoCompBaixar(cp)
+      }, "⬇ .eml")))), engH("td", {
         className: "mono"
       }, h.salesOrder || '—'), engH("td", null, (e.para || []).join(', ') || '—'), engH("td", {
         style: {
@@ -308,6 +317,10 @@
         disabled: !pj0,
         onClick: () => pj0 && abrirHandover(pj0)
       }, "✎ Revisar / reenviar"), ' ', engH("button", {
+        className: "btn-o eng-hosel-comp-ab",
+        title: "Acrescentar materiais ao embarque ou uma opera\xE7\xE3o nova que surgiu depois do envio (outro e-mail, com justificativa)",
+        onClick: () => engHoCompAbrir(h)
+      }, "＋ Complementar"), ' ', engH("button", {
         className: "btn-o eng-hosel-eml",
         onClick: () => baixarEmailHo(h)
       }, "⬇ .eml")));
@@ -326,7 +339,7 @@
     }), engH("button", {
       className: "btn-o",
       onClick: fechar
-    }, "Cancelar"), engH("button", {
+    }, "Cancelar"), selOps.length > 0 && engHoRascBotao(hd), engH("button", {
       className: "btn-r eng-hosel-ok",
       disabled: !selOps.length || cts.length > 1,
       onClick: continuar
@@ -341,7 +354,7 @@
     var fechar = () => setHoDraft(null);
     var soDe = j => String(hoSoDe(hd, j) || '').trim();
     var semSo = ops.filter(j => !soValida(soDe(j)));
-    var falta = ops.filter(j => vidaExigido(j.tipoOp) && !vidaValida(hoVidaDe(hd, j)));
+    var falta = ops.filter(j => vidaExigido(j.tipoOp) ? !vidaValida(hoVidaDe(hd, j)) : vidaModeOf(j.tipoOp) !== 'blocked' && !!hoVidaDe(hd, j) && !vidaValida(hoVidaDe(hd, j)));
     var pronto = !semSo.length && !falta.length && ops.length > 0;
     var setCampo = (k, ks) => (j, nv) => setHoDraft(x => j.id === x.pjId ? {
       ...x,
@@ -384,12 +397,12 @@
       style: {
         marginTop: 0
       }
-    }, 'A Sales Order, a WBS e o Nº VIDA são de cada operação. A SO (9 números) é obrigatória em todas — sem ela o handover não avança; a WBS é opcional; o Nº VIDA é pedido nas operações que exigem (bombeio e acidificação dispensam). Vêm preenchidos com o que cada operação já tem.'), engH("div", {
+    }, 'A Sales Order - Consignação, a WBS e o Nº VIDA são de cada operação. A SO de consignação (9 números) é obrigatória em todas — sem ela o handover não avança; a WBS é opcional; o Nº VIDA é obrigatório nas operações que exigem e opcional em outras (como Outros); bombeio e acidificação dispensam. Vêm preenchidos com o que cada operação já tem.'), engH("div", {
       className: "tbl-scroll"
     }, engH("table", {
       className: "db-table eng-hoid-tab",
       "data-tf": "0" // formulário: sem o filtro/ordem das tabelas (e12)
-    }, engH("thead", null, engH("tr", null, engH("th", null, "Opera\xE7\xE3o"), engH("th", null, "Sales Order *"), engH("th", null, "WBS"), engH("th", null, "N\xBA VIDA *"))), engH("tbody", null, ops.map((j, k) => {
+    }, engH("thead", null, engH("tr", null, engH("th", null, "Opera\xE7\xE3o"), engH("th", null, "Sales Order - Consigna\xE7\xE3o *"), engH("th", null, "WBS"), engH("th", null, "N\xBA VIDA"))), engH("tbody", null, ops.map((j, k) => {
       var so = soDe(j),
         v = hoVidaDe(hd, j);
       return engH("tr", {
@@ -410,17 +423,18 @@
         value: hoWbsDe(hd, j),
         placeholder: "n\xBA do elemento WBS",
         onChange: e => setWbs(j, e.target.value)
-      })), engH("td", null, vidaExigido(j.tipoOp) ? engH(VidaInput, {
+      })), engH("td", null, vidaModeOf(j.tipoOp) !== 'blocked' ? engH(VidaInput, {
         compact: true,
         value: v,
-        err: !vidaValida(v),
+        err: vidaExigido(j.tipoOp) ? !vidaValida(v) : !!v && !vidaValida(v),
+        placeholder: vidaExigido(j.tipoOp) ? '6 números *' : 'opcional',
         onChange: nv => setVida(j, nv)
       }) : engH("span", {
         className: "ho-vida na"
       }, "sem VIDA")));
     })))), semSo.length > 0 && engH("div", {
       className: "fld-err eng-hoid-err-so"
-    }, 'Falta a Sales Order (9 números) de: ' + semSo.map(j => engNomeOp(j) + (soDe(j) ? ' (' + soDe(j).length + '/9)' : '')).join(', ') + '.'), falta.length > 0 && engH("div", {
+    }, 'Falta a Sales Order - Consignação (9 números) de: ' + semSo.map(j => engNomeOp(j) + (soDe(j) ? ' (' + soDe(j).length + '/9)' : '')).join(', ') + '.'), falta.length > 0 && engH("div", {
       className: "fld-err eng-hoid-err-vida"
     }, 'Falta o Nº VIDA (H seguido de 6 números) de: ' + falta.map(j => engNomeOp(j)).join(', ') + '.'), engH("div", {
       style: {
@@ -443,7 +457,7 @@
     }), engH("button", {
       className: "btn-o",
       onClick: fechar
-    }, "Cancelar"), engH("button", {
+    }, "Cancelar"), engHoRascBotao(hd), engH("button", {
       className: "btn-r eng-hoid-ok",
       disabled: !pronto,
       onClick: () => setHoDraft(x => ({

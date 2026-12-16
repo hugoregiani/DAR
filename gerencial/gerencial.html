@@ -431,7 +431,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
    Para cada contrato vale o arquivo mais novo. Tudo fica neste navegador (localStorage, prefixo earlger:). */
 (function () {
   'use strict';
-  var VERSAO = 'EARL Gerencial g29';
+  var VERSAO = 'EARL Gerencial g30';
   var CHAVE = 'earlger:pacotes_v1';
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
@@ -625,7 +625,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     return !f.mIni || (mo >= f.mIni && mo <= f.mFim);
   };
   var triDe = function (m) { return Math.floor((Number(String(m).slice(5, 7)) - 1) / 3) + 1; };
-  var dataOp = function (o) { return o.realizado ? o.realizado.data : o.data; };
+  // g30 (e36): a prevista conta no mês da conclusão (o último dia da operação, "fim"); os pacotes de antes só têm "data"
+  var dataPrev = function (o) { return o.fim || o.data; };
+  var dataOp = function (o) { return o.realizado ? o.realizado.data : dataPrev(o); };
   var anosDe = function (C) { return C.ops.map(function (o) { return String(dataOp(o) || '').slice(0, 4); }).filter(function (a, i, l) { return /^\d{4}$/.test(a) && l.indexOf(a) === i; }).sort(); };
   // ano padrão: o ano de hoje, se houver operação nele; senão, o mais recente
   var anoPadrao = function (anos) { var h = String(new Date().getFullYear()); return anos.indexOf(h) >= 0 ? h : anos[anos.length - 1] || ''; };
@@ -645,7 +647,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
   var cogsDe = function (c) { return {b: c ? c.brl || 0 : 0, u: c ? c.usd || 0 : 0}; };
   var hdDe = function (l) { return (l || []).reduce(function (a, p) { return a + (p.hd || 0); }, 0); };
   /* Valor de cada operação no período: realizada (consumo lançado, pela data do serviço) ou prevista
-     (ainda sem consumo, pela data planejada) — como o "Total receita" da planilha de forecast. */
+     (ainda sem consumo, pelo último dia da operação — g30) — como o "Total receita" da planilha de forecast. */
   var valorOp = function (o, F) {
     var f = fatorOp(o);
     if (o.realizado) {
@@ -653,9 +655,9 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
       var c = cogsDe(o.realizado.cogs), g = o.receita || {};
       return {o: o, tipo: 'real', data: o.realizado.data, f: f, gB: g.brl || 0, gU: g.usd || 0, rB: (g.brl || 0) * f, rU: (g.usd || 0) * f, cB: c.b * f, cU: c.u * f, hd: hdDe(o.realizado.pessoal)};
     }
-    if (!F.noPer(o.data)) return null;
+    if (!F.noPer(dataPrev(o))) return null;
     var r = prevRec(o), c2 = cogsDe((o.previsto || {}).cogs);
-    return {o: o, tipo: 'prev', data: o.data, f: f, gB: r.b, gU: r.u, rB: r.b * f, rU: r.u * f, cB: c2.b * f, cU: c2.u * f, hd: hdDe((o.previsto || {}).pessoal)};
+    return {o: o, tipo: 'prev', data: dataPrev(o), f: f, gB: r.b, gU: r.u, rB: r.b * f, rU: r.u * f, cB: c2.b * f, cU: c2.u * f, hd: hdDe((o.previsto || {}).pessoal)};
   };
   var soma = function (ls) {
     var t = {n: ls.length, nR: 0, nP: 0, nF: 0, nFR: 0, nFP: 0, rB: 0, rU: 0, cB: 0, cU: 0, rRB: 0, rRU: 0, rPB: 0, rPU: 0, cRU: 0, cPU: 0, cRB: 0, cPB: 0, hdR: 0, hdP: 0};
@@ -716,7 +718,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     var mats = function (campo) {
       var g = {};
       var item = function (m, o) { var k = (m.sap || m.nome) + '|' + (m.unid || ''); return g[k] || (g[k] = {k: k, sap: m.sap, nome: m.nome, unid: m.unid, cu: m.cogsUsd, cb: m.cogsBrl, plan: 0, real: 0, aR: 0, cU: 0, cB: 0, cts: {}, mq: {}, mu: {}}); };
-      F.ops.filter(function (o) { return F.noPer(o.data); }).forEach(function (o) { ((o.previsto || {})[campo] || []).forEach(function (m) { var x = item(m, o); x.plan += m.qtd || 0; x.cts[o._ct.nome] = 1; }); });
+      F.ops.filter(function (o) { return F.noPer(dataPrev(o)); }).forEach(function (o) { ((o.previsto || {})[campo] || []).forEach(function (m) { var x = item(m, o); x.plan += m.qtd || 0; x.cts[o._ct.nome] = 1; }); });
       linhas.forEach(function (l) {
         var lista = l.tipo === 'real' ? l.o.realizado[campo] : (l.o.previsto || {})[campo];
         (lista || []).forEach(function (m) {
@@ -738,7 +740,7 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     var pes = (function () {
       var g = {};
       var it = function (f) { return g[f] || (g[f] = {funcao: f, pP: 0, hP: 0, pR: 0, hR: 0, hA: 0, n: 0}); };
-      F.ops.filter(function (o) { return F.noPer(o.data); }).forEach(function (o) { ((o.previsto || {}).pessoal || []).forEach(function (p) { var x = it(p.funcao); x.pP += p.pessoas || 0; x.hP += p.hd || 0; }); });
+      F.ops.filter(function (o) { return F.noPer(dataPrev(o)); }).forEach(function (o) { ((o.previsto || {}).pessoal || []).forEach(function (p) { var x = it(p.funcao); x.pP += p.pessoas || 0; x.hP += p.hd || 0; }); });
       linhas.forEach(function (l) {
         if (l.tipo === 'real') (l.o.realizado.pessoal || []).forEach(function (p) { var x = it(p.funcao); x.pR += p.pessoas || 0; x.hR += p.hd || 0; x.n++; });
         else ((l.o.previsto || {}).pessoal || []).forEach(function (p) { it(p.funcao).hA += p.hd || 0; });
@@ -2786,7 +2788,12 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
    mover o box de posição e somente feche o box com o clique em algum dos botões, não feche o box se o clique acontecer
    fora da zona do box". Arrastar pelo título (a faixa de cima da janela: .modal-title, .eng-mh, o h3 do Gerencial…)
    leva a janela para outro lugar (o título não sai da tela); duplo clique no título volta ao lugar e ao tamanho
-   normais. O clique no fundo escuro, fora da janela, não chega mais ao app: nenhuma janela fecha por clique fora. */
+   normais. O clique no fundo escuro, fora da janela, não chega mais ao app: nenhuma janela fecha por clique fora.
+   e36 (pedido do Hugo, 16/12/2026): "em todos os box que forem abertos, sempre abra o box de maneira que abranja,
+   horizontalmente, todas as informações disponíveis, assim o usuário não precisa alargar os boxes com o cursor toda
+   vez". A janela que ninguém moveu nem redimensionou cresce na largura até caber o que está dentro dela (tabelas
+   com rolagem para o lado, a própria janela), no máximo a largura da tela menos 24 px. Só cresce (não fica
+   encolhendo e crescendo); o duplo clique no título volta a ela. */
 (function () {
   if (window.__engRedim) return;
   window.__engRedim = 1;
@@ -2886,9 +2893,64 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     if (r.width < window.innerWidth * 0.9 || r.height < window.innerHeight * 0.9) return false;
     return !!f.querySelector(SEL);
   };
+  // e36: a largura que cabe tudo (a janela e as áreas com rolagem para o lado dentro dela)
+  var ROLA = '.tbl-scroll, .tw, .tw15, .ctblwrap, .mx-wrap, .ec-itens-wrap, .ei-mat-wrap, .ec-qp-wrap, .eng-mb, .sd-dec';
+  var MARGEM = 24;
+  var MINF = 6; // sobra pequena (borda, itálico) não é falta de largura
+  var medeFalta = function (m) {
+    var falta = Math.max(0, m.scrollWidth - m.clientWidth);
+    var l = m.querySelectorAll(ROLA);
+    for (var i = 0; i < l.length && i < 80; i++) {
+      var el = l[i];
+      if (!el.clientWidth) continue;
+      var f = el.scrollWidth - el.clientWidth;
+      if (f > falta) falta = f;
+    }
+    return falta;
+  };
+  var ajustar1 = function (m) {
+    var r = m.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    var maxW = window.innerWidth - MARGEM;
+    if (r.width >= maxW - 1) return false;
+    var falta = medeFalta(m);
+    if (falta <= MINF) return false;
+    var trava = Number(m.getAttribute('data-engaw-t')) || 0;
+    if (trava && falta <= trava + 1) return false; // crescer já não resolveu essa sobra
+    var w = Math.min(maxW, Math.ceil(r.width + falta + 2));
+    if (w <= r.width + 1) return false;
+    var st = m.style, aW = st.getPropertyValue('width'), aWp = st.getPropertyPriority('width'),
+      aM = st.getPropertyValue('max-width'), aMp = st.getPropertyPriority('max-width'), aAw = m.getAttribute('data-engaw');
+    st.setProperty('width', w + 'px', 'important');
+    st.setProperty('max-width', 'calc(100vw - ' + MARGEM + 'px)', 'important');
+    if (medeFalta(m) >= falta - 1) { // a sobra não diminuiu (o que passa da borda anda junto): volta como estava
+      if (aW) st.setProperty('width', aW, aWp); else st.removeProperty('width');
+      if (aM) st.setProperty('max-width', aM, aMp); else st.removeProperty('max-width');
+      if (aAw) m.setAttribute('data-engaw', aAw); else m.removeAttribute('data-engaw');
+      m.setAttribute('data-engaw-t', String(falta));
+      return false;
+    }
+    m.setAttribute('data-engaw', String(w));
+    return true;
+  };
+  var ajustar = function (m) {
+    if (!m || m.hasAttribute('data-engrz') || !m.isConnected) return;
+    // as tabelas se rearrumam com a largura nova: mede de novo até caber (no máximo 4 vezes)
+    for (var it = 0; it < 4 && ajustar1(m); it++);
+  };
+  var ajustarTodas = function () {
+    for (var k = 0; k < VIVAS.length; k++) {
+      var l = VIVAS[k];
+      for (var i = 0; i < l.length; i++) ajustar(l[i]);
+    }
+  };
+  window.engRedimAjustar = ajustarTodas;
   var soltar = function (m) {
     ['position', 'margin', 'max-width', 'max-height', 'min-width', 'min-height', 'left', 'top', 'width', 'height', 'box-sizing'].forEach(function (k) { m.style.removeProperty(k); });
     m.removeAttribute('data-engrz');
+    m.removeAttribute('data-engaw');
+    m.removeAttribute('data-engaw-t');
+    ajustar(m); // e36: volta à largura que cabe tudo
   };
   window.addEventListener('pointermove', function (e) {
     if (arr) {
@@ -3020,9 +3082,11 @@ html.emb .kpis,html.emb .qcards{padding:2px 2px 8px}
     alca.style.top = Math.round(achou.bottom - 14 - em) + 'px';
     return true;
   };
+  var quadros = 0;
   var laco = function () {
     var tem = VIVAS.some(function (l) { return l.length > 0; });
     if (!tem) { rodando = false; if (alca) alca.style.display = 'none'; return; }
+    if (quadros++ % 6 === 0) ajustarTodas(); // e36: a cada 6 quadros (~0,1 s)
     poeAlca();
     requestAnimationFrame(laco);
   };
